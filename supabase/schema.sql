@@ -40,6 +40,12 @@ create table if not exists lms.profiles (
   last_seen  timestamptz
 );
 
+create table if not exists lms.schools (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists lms.classes (
   id         uuid primary key default gen_random_uuid(),
   name       text not null,
@@ -47,6 +53,10 @@ create table if not exists lms.classes (
   join_code  text not null unique,
   created_at timestamptz not null default now()
 );
+
+-- schools: a teacher or student belongs to one school; a class belongs to one school
+alter table lms.profiles add column if not exists school_id uuid references lms.schools (id) on delete set null;
+alter table lms.classes  add column if not exists school_id uuid references lms.schools (id) on delete set null;
 
 create table if not exists lms.class_members (
   class_id   uuid not null references lms.classes (id) on delete cascade,
@@ -308,9 +318,10 @@ begin
   select array_agg(t.id) into tids from lms.tasks t where public.lms_task_visible(t);
 
   return jsonb_build_object(
-    'me', jsonb_build_object('id', me.id, 'name', me.name, 'user', me.username, 'role', r, 'requested', me.requested),
+    'me', jsonb_build_object('id', me.id, 'name', me.name, 'user', me.username, 'role', r, 'requested', me.requested, 'school', me.school_id),
+    'schools', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by s.name), '[]'::jsonb) from lms.schools s),
     'users', (select coalesce(jsonb_agg(jsonb_build_object(
-                'id', p.id, 'name', p.name, 'user', p.username, 'role', p.role, 'status', p.status, 'requested', p.requested,
+                'id', p.id, 'name', p.name, 'user', p.username, 'role', p.role, 'status', p.status, 'requested', p.requested, 'school', p.school_id,
                 'classes', (select coalesce(jsonb_agg(m.class_id), '[]'::jsonb) from lms.class_members m where m.student_id = p.id),
                 'last_seen', p.last_seen, 'created_at', p.created_at)), '[]'::jsonb)
               from lms.profiles p where p.id = any (ids)),
@@ -320,7 +331,7 @@ begin
                  or p.id in (select c.teacher_id from lms.classes c where r = 'admin')
                  or p.id in (select n.by_id from lms.notes n where n.student_id = any (ids))
                  or p.id in (select t.created_by from lms.tasks t where t.id = any (tids))),
-    'classes', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'teacher', c.teacher_id,
+    'classes', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'teacher', c.teacher_id, 'school', c.school_id,
                   'code', case when c.teacher_id = me.id or r = 'admin' then c.join_code end) order by c.name), '[]'::jsonb)
                 from lms.classes c
                 where c.teacher_id = me.id or r = 'admin'
@@ -363,7 +374,8 @@ declare c lms.classes; jc text;
 begin
   if coalesce(public.lms_role(), '') not in ('mentor', 'admin') then raise exception 'Only mentors can create classes.'; end if;
   loop jc := public.lms_code(6); exit when not exists (select 1 from lms.classes where join_code = jc); end loop;
-  insert into lms.classes (name, teacher_id, join_code) values (coalesce(nullif(trim(p_name), ''), 'My class'), auth.uid(), jc) returning * into c;
+  insert into lms.classes (name, teacher_id, join_code, school_id)
+  values (coalesce(nullif(trim(p_name), ''), 'My class'), auth.uid(), jc, (select school_id from lms.profiles where id = auth.uid())) returning * into c;
   return jsonb_build_object('id', c.id, 'name', c.name, 'join_code', c.join_code);
 end $$;
 
@@ -376,6 +388,69 @@ begin
   if c.id is null then raise exception 'No class has this code.'; end if;
   insert into lms.class_members (class_id, student_id) values (c.id, auth.uid()) on conflict do nothing;
   return jsonb_build_object('class', c.name, 'teacher', (select name from lms.profiles where id = c.teacher_id));
+end $$;
+
+-- schools (admin)
+create or replace function public.lms_save_school(p_id uuid, p_name text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare sid uuid := p_id;
+begin
+  if not public.lms_is_admin() then raise exception 'Only the admin can manage schools.'; end if;
+  if trim(coalesce(p_name, '')) = '' then raise exception 'The school needs a name.'; end if;
+  if sid is null then insert into lms.schools (name) values (trim(p_name)) returning id into sid;
+  else update lms.schools set name = trim(p_name) where id = sid; end if;
+  return sid;
+end $$;
+
+create or replace function public.lms_delete_school(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.lms_is_admin() then raise exception 'Only the admin can manage schools.'; end if;
+  delete from lms.schools where id = p_id;   -- its teachers, students and classes stay, without a school
+end $$;
+
+-- put people (teachers or students) in a school, or take them out (p_school null)
+create or replace function public.lms_set_school(p_users uuid[], p_school uuid) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.lms_is_admin() then raise exception 'Only the admin can change schools.'; end if;
+  update lms.profiles set school_id = p_school where id = any (p_users);
+  get diagnostics n = row_count; return n;
+end $$;
+
+-- create or change a class: name, teacher, school (admin)
+create or replace function public.lms_save_class(p jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare cid uuid := nullif(p ->> 'id', '')::uuid; tid uuid := nullif(p ->> 'teacher', '')::uuid; sid uuid := nullif(p ->> 'school', '')::uuid; jc text;
+begin
+  if not public.lms_is_admin() then raise exception 'Only the admin can do this.'; end if;
+  if trim(coalesce(p ->> 'name', '')) = '' then raise exception 'The class needs a name.'; end if;
+  if tid is null or not exists (select 1 from lms.profiles where id = tid and role in ('mentor', 'admin')) then raise exception 'Choose a mentor as the class teacher.'; end if;
+  if cid is null then
+    loop jc := public.lms_code(6); exit when not exists (select 1 from lms.classes where join_code = jc); end loop;
+    insert into lms.classes (name, teacher_id, school_id, join_code) values (trim(p ->> 'name'), tid, sid, jc) returning id into cid;
+  else
+    update lms.classes set name = trim(p ->> 'name'), teacher_id = tid, school_id = sid where id = cid;
+  end if;
+  return cid;
+end $$;
+
+-- add several students to a class (admin), or take them out (admin or the class teacher)
+create or replace function public.lms_class_members(p_class uuid, p_users uuid[], p_in boolean) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not (public.lms_is_admin() or public.lms_teaches_class(p_class)) then raise exception 'Not your class.'; end if;
+  if p_in then
+    if not public.lms_is_admin() then raise exception 'Only the admin can add students directly; students join with the class code.'; end if;
+    insert into lms.class_members (class_id, student_id)
+    select p_class, u from unnest(p_users) u where exists (select 1 from lms.profiles where id = u and role = 'student')
+    on conflict do nothing;
+  else
+    delete from lms.class_members where class_id = p_class and student_id = any (p_users);
+  end if;
+  get diagnostics n = row_count; return n;
 end $$;
 
 create or replace function public.lms_class_member(p_class uuid, p_user uuid, p_in boolean) returns void
