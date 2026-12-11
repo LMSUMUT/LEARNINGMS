@@ -294,7 +294,13 @@ const SAMPLES=[
    ['A','Balkan neighbours',"Türkiye's two Balkan neighbours are Greece and Bulgaria. Which pair gives their capital cities, in that order?",['Athens and Sofia','Athens and Bucharest','Thessaloniki and Sofia','Sofia and Belgrade']],
    ['C','Caucasus neighbours','What is the capital city of Georgia?',['Batumi','Baku','Tbilisi','Yerevan']],
    ['B','Caucasus neighbours','Yerevan is the capital city of which neighbour of Türkiye?',['Azerbaijan','Armenia','Georgia','Iran']],
-   ['D','Middle East neighbours','Which capital city and country pair is correct?',['Baghdad, Syria','Damascus, Iran','Tehran, Iraq','Tehran, Iran']]]}];
+   ['D','Middle East neighbours','Which capital city and country pair is correct?',['Baghdad, Syria','Damascus, Iran','Tehran, Iraq','Tehran, Iran']]]},
+ {title:'English Proverbs Quiz (Grade 8)',subject:'English',mins:8,opts:5,notes:'5 questions about English proverbs. Choose the best answer. 1 mark each.',
+  qs:[['D','Meaning of proverbs','What does the proverb “Don’t count your chickens before they hatch” mean?',['Always look after your animals carefully','Don’t spend money on things you don’t need','Count your possessions regularly','Don’t be sure of a good result before it actually happens','Wait patiently for spring']],
+   ['A','Completing proverbs','Complete the proverb: “Actions speak louder than ___.”',['words','thoughts','dreams','promises','silence']],
+   ['E','Meaning of proverbs','What does the proverb “Every cloud has a silver lining” mean?',['Bad weather never lasts long','Rich people have problems too','Clouds are beautiful when the sun shines','Silver is more valuable than gold','Something good can come out of a bad situation']],
+   ['B','Proverbs in context','Tunde studied a little every day and passed his exams easily. His friend crammed the night before and failed. Which proverb fits best?',['Don’t judge a book by its cover','Slow and steady wins the race','Too many cooks spoil the broth','Birds of a feather flock together','Look before you leap']],
+   ['C','Completing proverbs','Complete the proverb: “When in Rome, ___.”',['see the sights','speak Latin','do as the Romans do','stay as long as you can','eat as the Romans eat']]]}];
 async function addSamples(){let cl=myClasses()[0];
  try{if(!cl){const r=await rpc('lms_create_class',{p_name:'Sample class'});await load();cl=D.classes.find(c=>c.id===r.id)||{id:r.id,name:r.name}}
   let n=0;for(const q of SAMPLES){if(D.tasks.some(t=>t.title===q.title))continue;
@@ -591,7 +597,8 @@ const ACT={
  media:v=>{const m=by('media',v);if(m)go(m.kind==='book'?'book':'video',v)},
  pg:v=>{if(Rd.doc){flushTrack();showPage(Rd.page+(+v))}},
  log:v=>logModal(v),close:closeModal,person:v=>personModal(v),pw:()=>pwModal(),
- samples:()=>confirmBox(`Add two sample quizzes (Biology: 10 questions, A–E; Capitals: 5 questions) to ${myClasses()[0]?myClasses()[0].name:'a new class called “Sample class”'}? Students in that class will see them.`,'Add sample quizzes',addSamples),
+ samples:()=>{const todo=SAMPLES.filter(q=>!D.tasks.some(t=>t.title===q.title));if(!todo.length){toast('All sample quizzes are already there');return}
+  confirmBox(`Add ${todo.length} sample quiz${todo.length>1?'zes':''} (${todo.map(q=>q.title+', '+q.qs.length+' questions').join('; ')}) to ${myClasses()[0]?myClasses()[0].name:'a new class called “Sample class”'}? Students in that class will see them.`,'Add sample quizzes',addSamples)},
  approve:async v=>{if(await act(()=>rpc('lms_set_role',{p_user:v,p_role:'mentor'}),'Now a mentor'))refresh()},
  decline:async v=>{if(await act(()=>rpc('lms_decline_request',{p_user:v}),'Request declined'))refresh()},
  block:async v=>{const u=by('users',v);if(!u)return;closeModal();if(await act(()=>rpc('lms_set_status',{p_user:v,p_status:u.status==='blocked'?'active':'blocked'}),u.status==='blocked'?'Unblocked':'Blocked'))refresh()},
