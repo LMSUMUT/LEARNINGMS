@@ -160,7 +160,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:13px;color
 .who2{display:grid;grid-template-columns:1fr 1fr;gap:1mm 8mm;font-size:10pt;margin-bottom:4mm}.who2 b{font:600 17pt/1.15 Lexend,sans-serif;grid-column:1/-1;color:#111}
 .kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm;margin:2mm 0 3mm}.kp div{background:#edf4e9;border-radius:3mm;padding:3mm 4mm}.kp b{display:block;font:600 19pt/1.1 Lexend,sans-serif;color:#111}.kp span{font-size:8.5pt;color:#4a594d}
 .pg table{font-size:9pt;width:100%}.pg th,.pg td{padding:3px 5px;border-bottom:1px solid #dfe8db}.pg th{color:#4a594d;font-size:8pt}
-.pg .trow{padding:3px 0;font-size:9.5pt}.pg .pill{font-size:8pt;padding:1px 7px}.pg svg.ch{width:100%;height:auto;display:block}
+.pg .trow{padding:3px 0;font-size:9.5pt}.pg .lg{font-size:8.5pt;color:#555;display:flex;gap:2mm;align-items:center;margin:1mm 0 0}.pg .lg span{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:3mm}.pg .pill{font-size:8pt;padding:1px 7px}.pg svg.ch{width:100%;height:auto;display:block}
 .chips{display:flex;flex-wrap:wrap;gap:2mm}.chips span{border-radius:99px;padding:1mm 3mm;font-size:9pt;font-weight:700}
 .lines div{border-bottom:1px solid #999;height:8.5mm}.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;margin-top:10mm}.sig div{border-top:1px solid #333;padding-top:1.5mm;font-size:8.5pt;color:#555}
 .bk .sheet{width:297mm;height:210mm;display:flex;background:#fff;box-shadow:0 10px 32px -16px rgb(0 0 0/.45)}.bk .sheet .pg{zoom:.7071;box-shadow:none;border-left:1px dashed #ccc}
@@ -216,15 +216,16 @@ const TYPE={exam:'Exam',survey:'Survey',video:'Video',reading:'Reading',practice
 const OPEN={exam:'Open exam paper',survey:'Open link',video:'Watch video',reading:'Open book',practice:'Open worksheet',other:'Open link'};
 const LOGV={video:'Mark as watched',reading:'Log reading',practice:'Log practice',other:'Log progress'};
 const PILL={done:'good',doing:'mid',late:'bad',todo:'neu'};
-const ROLE={student:'Student',mentor:'Mentor',admin:'Admin'};
+const ROLE={student:'Student',mentor:'Mentor',head:'School admin',admin:'Admin'};
 const KIND={book:'Book',video:'Video',playlist:'Playlist'};
 const TABS={student:[['home','Home'],['tasks','Assignments'],['library','Library'],['progress','My progress'],['notes','Mentor notes']],
  mentor:[['students','Students'],['assign','Assignments'],['library','Library'],['classes','Classes'],['topics','Topics']]};
 TABS.admin=[['students','Students'],['assign','Assignments'],['library','Library'],['schools','Schools'],['topics','Topics'],['people','People']];
+TABS.head=[['students','Students'],['assign','Assignments'],['library','Library'],['schools','My school'],['topics','Topics'],['people','People']];
 const ALLOW={student:['home','tasks','library','progress','notes','sheet','result','book','video','report'],
- mentor:['students','student','assign','task','edit','result','library','classes','topics','book','video','report']};
-ALLOW.admin=[...ALLOW.mentor,'people','schools'];
-const PARENT={sheet:'tasks',student:'students',task:'assign',edit:'assign',book:'library',video:'library',report:'students'};
+ mentor:['students','student','assign','task','edit','result','library','classes','topics','book','video','report','creport','allrc']};
+ALLOW.admin=[...ALLOW.mentor,'people','schools','sreport'];ALLOW.head=ALLOW.admin;
+const PARENT={sheet:'tasks',student:'students',task:'assign',edit:'assign',book:'library',video:'library',report:'students',creport:'classes',allrc:'classes',sreport:'schools'};
 const EDIT=new Set(['sheet','edit','topics','book','video']);
 
 const CONFIGURED=/^https:\/\//.test(CFG.url);
@@ -232,7 +233,7 @@ const sb=window.supabase.createClient(CONFIGURED?CFG.url:'https://example.invali
 async function rpc(fn,args){const r=await sb.rpc(fn,args||{});if(r.error)throw r.error;return r.data}
 const emailOf=u=>String(u).trim().toLowerCase()+'@'+CFG.emailDomain;
 
-const D={users:[],names:{},classes:[],tasks:[],attempts:[],logs:[],notes:[],res:{},media:[],track:[],schools:[]};
+const D={users:[],names:{},classes:[],tasks:[],attempts:[],logs:[],notes:[],res:{},media:[],track:[],schools:[],pool:[]};
 let me=null,ready=false,warn='',raf=0,sheetStart=Date.now(),TREND=[],ro=null,lastAct=Date.now();
 const S={v:'home',x:null,f:'todo',flt:'all',cls:'',tf:'all',auth:'in',newIds:new Set(),act:{}};
 
@@ -240,7 +241,7 @@ const S={v:'home',x:null,f:'todo',flt:'all',cls:'',tf:'all',auth:'in',newIds:new
 async function load(){const b=await rpc('lms_bootstrap');if(!b){me=null;return}
  if(b.me&&b.me.blocked){me=null;warn='This account is blocked. Ask the school to open it.';return}
  const ms=x=>x?Date.parse(x):0,st={};(b.studied||[]).forEach(s=>{(st[s.user]=st[s.user]||{})[s.topic]=ymd(new Date(s.at))});
- D.names=b.names||{};D.classes=b.classes||[];D.res=b.res||{};D.media=b.media||[];D.track=b.track||[];D.schools=b.schools||[];D.db=b.db||0;
+ D.names=b.names||{};D.classes=b.classes||[];D.res=b.res||{};D.media=b.media||[];D.track=b.track||[];D.schools=b.schools||[];D.pool=b.pool||[];D.db=b.db||0;
  D.users=(b.users||[]).map(u=>({...u,classes:u.classes||[],studied:st[u.id]||{}}));
  D.tasks=(b.tasks||[]).map(t=>({...t,to:t.to||[],key:t.key||[],at:ms(t.at)}));
  D.attempts=(b.attempts||[]).map(a=>({...a,at:ms(a.at)}));
@@ -248,7 +249,7 @@ async function load(){const b=await rpc('lms_bootstrap');if(!b){me=null;return}
  D.notes=(b.notes||[]).map(n=>({...n,at:ms(n.at)}));
  const mine=D.users.find(u=>u.id===b.me.id)||{};me={...b.me,classes:mine.classes||[],studied:st[b.me.id]||{}};warn=''}
 async function refresh(){try{await load()}catch(e){toast(msg(e))}if(!EDIT.has(S.v))render()}
-const DBV=5,DBMSG='The database needs an update: open Supabase → SQL Editor, paste the file supabase/schema.sql, press Run, then reload this page.';
+const DBV=6,DBMSG='The database needs an update: open Supabase → SQL Editor, paste the file supabase/schema.sql, press Run, then reload this page.';
 const msg=e=>{const m=(e&&(e.message||e.error_description))||'';if(/schema cache|Could not find the function/i.test(m))return me&&me.role==='admin'?DBMSG:'This part of the site is being updated. Please tell your admin.';return m||'Something went wrong. Please try again.'};
 async function act(fn,ok){try{const r=await fn();if(ok)toast(ok);return r??true}catch(e){toast(msg(e));return false}}
 
@@ -258,16 +259,17 @@ const isStaff=()=>!!me&&me.role!=='student';
 const students=()=>D.users.filter(u=>u.role==='student');
 const clsBy=id=>D.classes.find(c=>c.id===id);
 const schName=id=>(D.schools.find(x=>x.id===id)||{}).name||'';
-const mentorsAll=()=>D.users.filter(u=>u.role==='mentor'||u.role==='admin');
+const mentorsAll=()=>D.users.filter(u=>u.role==='mentor'||u.role==='head'||u.role==='admin');
 const clsNames=u=>(u.classes||[]).map(id=>clsBy(id)?.name).filter(Boolean).join(', ');
 const mentorOf=u=>{const c=clsBy((u.classes||[])[0]);return c?c.teacher:null};
-const myClasses=()=>me.role==='admin'?D.classes:D.classes.filter(c=>c.teacher===me.id);
+const myClasses=()=>me.role==='admin'||me.role==='head'?D.classes:D.classes.filter(c=>c.teacher===me.id);
 const targets=(t,u)=>t.to&&t.to.length?t.to.includes(u.id):(u.classes||[]).some(c=>(t.all||(t.class_ids||[]).includes(c))&&!(t.excluded||[]).includes(c));
 const who=t=>t.to&&t.to.length?t.to.length+' selected students':t.all?'All classes':((t.class_ids||[]).map(id=>clsBy(id)?.name).filter(Boolean).join(', ')||'Other classes');
 const tasksFor=u=>D.tasks.filter(t=>targets(t,u));
 const assignees=t=>students().filter(u=>targets(t,u));
 const atts=(u,t)=>D.attempts.filter(a=>a.user===u&&(!t||a.task===t)).sort((a,b)=>a.at-b.at);
 const lastAtt=(u,t)=>{const a=atts(u,t);return a[a.length-1]};
+const firstAtt=(u,t)=>atts(u,t)[0];  // the first exam attempt is the one that counts; later ones are practice
 const logsOf=(u,t)=>D.logs.filter(l=>l.user===u&&(t===undefined||l.task===t)).sort((a,b)=>b.at-a.at);
 const unread=()=>me?D.notes.filter(n=>n.user===me.id&&!n.read).length:0;
 const level=p=>p>=80?['Strong','good']:p>=50?['Developing','mid']:['Missing','bad'];
@@ -279,10 +281,10 @@ function grade(t,att){const ans=(att&&att.ans)||[],oks=att&&Array.isArray(att.ok
  (t.key||[]).forEach((k,i)=>{const m=+k.m||1,a=ans[i],blank=a==null||String(a).trim()==='',ok=!blank&&(oks?!!oks[i]:(k.a!=null&&right(k,a))),tp=k.t||'General';
   r.tot+=m;if(ok){r.got+=m;r.c++}else if(blank)r.b++;else r.w++;r.topics[tp]=r.topics[tp]||[0,0];r.topics[tp][0]+=ok?m:0;r.topics[tp][1]+=m;r.q.push({ok,blank,a,k})});
  r.pct=r.tot?Math.round(100*r.got/r.tot):0;return r}
-function latest(u,type='exam'){const m={};atts(u).forEach(a=>{const t=by('tasks',a.task);if(t&&t.type===type)m[a.task]=a});return Object.values(m)}
+function latest(u,type='exam'){const m={};atts(u).forEach(a=>{const t=by('tasks',a.task);if(t&&t.type===type&&(type!=='exam'||!m[a.task]))m[a.task]=a});return Object.values(m)}
 function mastery(u){const t={};latest(u).forEach(a=>{const task=by('tasks',a.task);if(!task)return;const g=grade(task,a);for(const[k,[x,n]]of Object.entries(g.topics)){t[k]=t[k]||[0,0];t[k][0]+=x;t[k][1]+=n}});
  return Object.entries(t).map(([name,[x,n]])=>({name,x,n,p:Math.round(100*x/n)})).sort((a,b)=>a.p-b.p||a.name.localeCompare(b.name))}
-function status(t,u){if(t.type==='survey'){const a=lastAtt(u,t.id);if(a)return{k:'done',txt:'Answered',a}}else if(t.type==='exam'){const a=lastAtt(u,t.id);if(a){const g=grade(t,a);return{k:'done',txt:'Done · '+g.pct+'%',a,g}}}
+function status(t,u){if(t.type==='survey'){const a=lastAtt(u,t.id);if(a)return{k:'done',txt:'Answered',a}}else if(t.type==='exam'){const a=firstAtt(u,t.id);if(a){const g=grade(t,a),n=atts(u,t.id).length;return{k:'done',txt:'Done · '+g.pct+'%'+(n>1?' (+'+(n-1)+' practice)':''),a,g}}}
  else{const ls=logsOf(u,t.id),l=ls[0];if(l){const tot={mins:ls.reduce((s,x)=>s+(+x.mins||0),0),pages:ls.reduce((s,x)=>s+(+x.pages||0),0)};return{k:l.status==='done'?'done':'doing',txt:l.status==='done'?(t.type==='video'?'Watched':'Done'):'In progress',l,tot}}}
  if(t.type!=='exam'&&t.media){const tr=D.track.filter(r=>r.user===u&&r.media===t.media);if(tr.length){const sec=tr.reduce((s,r)=>s+r.secs,0);return{k:'doing',txt:'Opened · '+hm(sec/60),tot:{mins:sec/60,pages:0},l:null}}}
  return t.due&&t.due<today()?{k:'late',txt:'Overdue'}:{k:'todo',txt:'To do'}}
@@ -370,7 +372,7 @@ function busy(btn,on,txt){if(!btn)return;if(on){btn.dataset.t=btn.textContent;bt
 /* ===== Top bar ===== */
 function topHTML(){const L=`<a class="brand" href="#" data-act="home" aria-label="${esc(BRAND.name)} home"><svg viewBox="0 0 48 48"><use href="#logo"/></svg><span><b>${esc(BRAND.name)}</b><small>${esc(BRAND.tag)}</small></span></a>`;
  if(!me)return `<div class="bar1">${L}</div>`;
- const par=S.v==='result'?(isStaff()?'students':'tasks'):S.v==='report'&&!isStaff()?'progress':PARENT[S.v]||S.v,u=unread();
+ const par=S.v==='result'?(isStaff()?'students':'tasks'):S.v==='report'&&!isStaff()?'progress':(S.v==='creport'||S.v==='allrc')&&me.role!=='mentor'?'schools':PARENT[S.v]||S.v,u=unread();
  return `<div class="bar1">${L}<span class="who"><span><b>${esc(me.name)}</b> <small class="mut">${ROLE[me.role]} · ${esc(me.user)}</small></span><button class="btn sm" data-act="pw" data-v="">Password</button><button class="btn sm" data-act="out">Sign out</button></span></div>
  <nav class="tabs" aria-label="Sections">${TABS[me.role].map(([v,l])=>`<button data-act="tab" data-v="${v}" aria-current="${par===v}">${l}${v==='notes'&&u?` <span class="dot">${u}</span>`:''}</button>`).join('')}</nav>`}
 
@@ -399,7 +401,7 @@ function sheetPic(){const rows=[[1,'B'],[2,'D'],[3,'A'],[4,'C'],[5,'B']];
 const V={};
 function taskCard(t,s){const L=url(t.link),m=t.media?by('media',t.media):null;let a='';
  if(me.role==='student'){if(t.type==='survey')a=s.k==='done'?`<button class="btn sm" data-act="result" data-v="${s.a.id}">My answers</button><button class="btn sm" data-act="sheet" data-v="${t.id}">Answer again</button>`:`<button class="btn sm pri" data-act="sheet" data-v="${t.id}">Answer survey</button>`;
-  else if(t.type==='exam')a=s.k==='done'?`<button class="btn sm" data-act="result" data-v="${s.a.id}">View result</button><button class="btn sm" data-act="sheet" data-v="${t.id}">Re-attempt</button>`:`<button class="btn sm pri" data-act="sheet" data-v="${t.id}">Start exam</button>`;
+  else if(t.type==='exam')a=s.k==='done'?`<button class="btn sm" data-act="result" data-v="${s.a.id}">View result</button><button class="btn sm" data-act="sheet" data-v="${t.id}">Practice again</button>`:`<button class="btn sm pri" data-act="sheet" data-v="${t.id}">Start exam</button>`;
   else a=`<button class="btn sm ${s.k==='done'?'':'pri'}" data-act="log" data-v="${t.id}">${s.k==='done'?'Add another session':LOGV[t.type]}</button>`}
  return `<article class="task"><span class="tico t-${t.type}">${ic('i-'+t.type)}</span><div class="tb"><div class="row sp"><span class="mut sm">${TYPE[t.type]}${t.subject?' · '+esc(t.subject):''}</span><span class="pill ${PILL[s.k]}">${esc(s.txt)}</span></div>
  <h3>${esc(t.title)}</h3><p class="mut sm" style="margin:0">${ic('i-clock','s')} Due ${fd(t.due)}${t.mins?' · about '+esc(t.mins)+' min':''}${t.type==='exam'||t.type==='survey'?' · '+(t.key||[]).length+' questions':''}${s.tot&&s.tot.mins?' · you logged '+hm(s.tot.mins):''}${s.tot&&s.tot.pages?', '+s.tot.pages+' pages':''}</p>
@@ -433,7 +435,7 @@ V.sheet=()=>{const t=by('tasks',S.x);if(!t||(t.type!=='exam'&&t.type!=='survey')
   const inner=mc?ls.map(c=>`<label class="bub"><input type="radio" name="q${i}" value="${c}" ${String(v)===c?'checked':''} aria-label="Question ${q}, option ${c}"><span>${c}</span></label>`).join(''):`<input class="ans" name="q${i}" value="${esc(v)}" placeholder="Type your answer" aria-label="Question ${q} answer" autocomplete="off">`;
   return `<div class="qrow"><span class="qn">${q}</span>${inner}</div>`}).join('');
  return `<div class="wrap"><button class="btn sm" data-act="tab" data-v="tasks">← Assignments</button>
- <div class="sheethead card"><div><span class="mut sm">${sv?'Survey':hasQ?'Online exam':'Answer sheet'} · ${esc(t.subject||'')}</span><h1 style="margin:4px 0">${esc(t.title)}</h1>${t.notes?`<p class="sm" style="margin:0">${esc(t.notes)}</p>`:''}</div>
+ <div class="sheethead card"><div><span class="mut sm">${sv?'Survey':hasQ?'Online exam':'Answer sheet'} · ${esc(t.subject||'')}</span><h1 style="margin:4px 0">${esc(t.title)}</h1>${t.notes?`<p class="sm" style="margin:0">${esc(t.notes)}</p>`:''}${!sv&&atts(me.id,t.id).length?'<p class="pill mid" style="display:inline-block;margin:6px 0 0">Practice attempt: your first score is the one that counts.</p>':''}</div>
  <div class="shs">${sv?'':`<div><span class="mut sm">${t.mins?'Time left':'Time'}</span><b id="timer">--:--</b></div>`}<div><span class="mut sm">Answered</span><b id="cnt">0/${t.key.length}</b></div>${L?extA(L,'Open exam paper','btn pri',t.id):''}</div></div>
  <form data-form="sheet" class="card"><div class="${hasQ||sv?'qlist':'sheetgrid'}">${rows}</div><div class="row sp" style="margin-top:18px"><span class="mut sm">${sv?'There are no right or wrong answers.':'Your answers are kept on this device until you submit. The server marks them.'}</span><button class="btn pri">${sv?'Send answers':'Submit answers'}</button></div></form></div>`};
 
@@ -443,7 +445,9 @@ V.result=()=>{const a=by('attempts',S.x);if(!a)return notFound();const t=by('tas
  const g=grade(t,a),lv=level(g.pct),show=(t.key||[]).some(k=>k.a!=null);
  const tp=Object.entries(g.topics).map(([n,[x,m]])=>({n,x,m,p:Math.round(100*x/m)})).sort((p,q)=>p.p-q.p),miss=tp.filter(x=>x.p<50);
  const back=isStaff()?`<button class="btn sm" data-act="student" data-v="${a.user}">← ${esc(nm(a.user))}</button>`:`<button class="btn sm" data-act="tab" data-v="tasks">← Assignments</button>`;
- return `<div class="wrap">${back}<section class="card res" style="margin-top:12px"><div><span class="mut sm">${isStaff()?esc(nm(a.user))+' · ':''}${esc(t.title)}</span><b class="big ${lv[1]}">${g.pct}%</b>
+ const all=atts(a.user,t.id),ix=all.findIndex(x=>x.id===a.id);
+ const ab=all.length>1?`<div class="row" style="margin-top:12px">${all.map((x,i)=>`<button class="chip" aria-pressed="${x.id===a.id}" data-act="result" data-v="${x.id}">${i?'Practice '+i:'First attempt'} · ${grade(t,x).pct}%</button>`).join('')}</div>${ix>0?`<p class="card sm" role="note" style="margin-top:10px">This is a practice attempt. Only the first attempt (${grade(t,all[0]).pct}%) counts for grades and the report card.</p>`:''}`:'';
+ return `<div class="wrap">${back}${ab}<section class="card res" style="margin-top:12px"><div><span class="mut sm">${isStaff()?esc(nm(a.user))+' · ':''}${esc(t.title)}</span><b class="big ${lv[1]}">${g.pct}%</b>
  <p>${g.got} of ${g.tot} marks · ${hm((a.secs||0)/60)} · ${ft(a.at)}</p><div class="row"><span class="pill good">${g.c} correct</span><span class="pill bad">${g.w} wrong</span><span class="pill neu">${g.b} blank</span></div></div>
  <div><h2>By topic</h2>${tp.map(x=>trow(x.n,x.p,`<span class="mut">${x.x}/${x.m} marks</span>`)).join('')}</div></section>
  <section class="card"><h2>${miss.length?'Topics to work on':'No missing topics in this exam'}</h2>${miss.length?`<div class="row">${miss.map(x=>{const r=url(D.res[x.n]);return r?extA(r,esc(x.n)+' · study resource','chip'):`<span class="chip">${esc(x.n)}</span>`}).join('')}</div><p class="mut sm" style="margin-top:10px">These go into the study plan under My progress, and the mentor sees them too.</p>`:'<p>Every topic is at 50% or above. Check the developing ones under My progress.</p>'}</section>
@@ -456,12 +460,12 @@ function logTable(u){const ls=logsOf(u).slice(0,12);if(!ls.length)return '<p cla
  return `<table class="stack"><thead><tr><th>Date</th><th>Activity</th><th class="n">Time</th></tr></thead><tbody>${ls.map(l=>{const t=l.task?by('tasks',l.task):null,meta=[t?'Assignment':'Self-study',l.status==='done'?'finished':'in progress',l.pages?l.pages+' pages':'',l.rating?'understanding '+l.rating+'/5':''].filter(Boolean).join(' · ');
  return `<tr><td class="nw">${ft(l.at)}</td><td><span style="display:flex;gap:6px;align-items:flex-start">${ic('i-'+(TYPE[l.type]?l.type:'other'))}<span>${esc(t?t.title:l.title||TYPE[l.type])}<small class="mut">${esc(meta)}</small>${l.note?`<small><i>“${esc(l.note)}”</i></small>`:''}</span></span></td><td class="n">${hm(l.mins)}</td></tr>`}).join('')}</tbody></table>`}
 function progressHTML(u,staff){const ms=mastery(u.id),st=u.studied||{};
- const ex=atts(u.id).map(a=>{const t=by('tasks',a.task);return t&&t.type==='exam'?{a,t,g:grade(t,a)}:null}).filter(Boolean),svs=latest(u.id,'survey').map(a=>({a,t:by('tasks',a.task)}));TREND=ex.map(x=>({p:x.g.pct,l:ft(x.a.at),n:x.t.title}));
+ const ex=atts(u.id).map(a=>{const t=by('tasks',a.task);return t&&t.type==='exam'?{a,t,g:grade(t,a),pr:firstAtt(u.id,a.task).id!==a.id}:null}).filter(Boolean),svs=latest(u.id,'survey').map(a=>({a,t:by('tasks',a.task)}));TREND=ex.filter(x=>!x.pr).map(x=>({p:x.g.pct,l:ft(x.a.at),n:x.t.title}));
  return `<section class="card"><h2>Topic mastery</h2>${ms.length?'<p class="mut sm">From the latest attempt of each exam. Strong 80%+, Developing 50–79%, Missing below 50%.</p>'+ms.map(m=>{const r=url(D.res[m.name]);
   const extra=(r?extA(r,'Resource','sm'):'')+(m.p<80?(staff?(st[m.name]?`<span class="mut">Studied ${fd(st[m.name])}</span>`:''):`<label class="ck"><input type="checkbox" data-act="studied" data-v="${esc(m.name)}" ${st[m.name]?'checked':''}> I studied this${st[m.name]?' ('+fd(st[m.name])+')':''}</label>`):'');
   return trow(m.name,m.p,extra)}).join(''):'<p class="mut">No exam results yet.</p>'}</section>
  <section class="card"><h2>Exam results</h2>${ex.length>1?'<div class="fig"><svg id="trend" role="img" aria-label="Exam score trend"></svg></div>':''}
- <table class="stack"><thead><tr><th>Exam</th><th>Date</th><th class="n">Marks</th><th class="n">Score</th><th></th></tr></thead><tbody>${ex.slice().reverse().map(x=>`<tr><td>${esc(x.t.title)}</td><td class="nw">${ft(x.a.at)}</td><td class="n">${x.g.got}/${x.g.tot}</td><td class="n"><b>${x.g.pct}%</b></td><td><button class="btn sm" data-act="result" data-v="${x.a.id}">Details</button></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No attempts yet.</td></tr>'}</tbody></table></section>
+ <table class="stack"><thead><tr><th>Exam</th><th>Date</th><th class="n">Marks</th><th class="n">Score</th><th></th></tr></thead><tbody>${ex.slice().reverse().map(x=>`<tr><td>${esc(x.t.title)}${x.pr?' <span class="pill neu">Practice</span>':''}</td><td class="nw">${ft(x.a.at)}</td><td class="n">${x.g.got}/${x.g.tot}</td><td class="n"><b>${x.g.pct}%</b></td><td><button class="btn sm" data-act="result" data-v="${x.a.id}">Details</button></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No attempts yet.</td></tr>'}</tbody></table></section>
  ${svs.length?`<section class="card"><h2>Surveys</h2>${svs.map(({a,t})=>`<p style="margin:0"><button class="lnk" data-act="result" data-v="${a.id}">${esc(t.title)}</button> <span class="mut sm">${ft(a.at)}</span></p><p class="sm">${(t.key||[]).map((k,i)=>`${esc(k.t||k.q)}: <b>${esc((a.ans||[])[i]??'—')}</b>`).join(' · ')}</p>`).join('')}</section>`:''}
  <section class="card"><h2>Reading, watching and links opened</h2><div id="actbox" data-u="${u.id}"><p class="mut">Loading…</p></div></section>
  <section class="card"><div class="row sp"><h2>Study log</h2>${staff?'':'<button class="btn sm pri" data-act="log" data-v="">Log self-study</button>'}</div>${logTable(u.id)}</section>`}
@@ -526,8 +530,9 @@ function leaveMedia(){flushTrack();if(Pl.p){try{Pl.p.destroy()}catch(e){}Pl.p=nu
 /* ===== Report card: 4 pages (cover and tracking, exams, study details, suggestions) ===== */
 function rcData(u,from,to){const inP=x=>x>=from&&x<=to,T=id=>by('tasks',id);
  const at=D.attempts.filter(a=>a.user===u.id&&inP(a.at));
- const ex=at.filter(a=>T(a.task)&&T(a.task).type==='exam').map(a=>({a,t:T(a.task),g:grade(T(a.task),a)})).sort((x,y)=>x.a.at-y.a.at);
- const lastBy={};ex.forEach(e=>lastBy[e.t.id]=e);const lat=Object.values(lastBy),avg=lat.length?Math.round(lat.reduce((s,e)=>s+e.g.pct,0)/lat.length):null;
+ const firstBy={};D.attempts.filter(a=>a.user===u.id&&T(a.task)&&T(a.task).type==='exam').sort((x,y)=>x.at-y.at).forEach(a=>{if(!firstBy[a.task])firstBy[a.task]=a});
+ const ex=Object.values(firstBy).filter(a=>inP(a.at)).map(a=>({a,t:T(a.task),g:grade(T(a.task),a)})).sort((x,y)=>x.a.at-y.a.at);
+ const lat=ex,avg=lat.length?Math.round(lat.reduce((s,e)=>s+e.g.pct,0)/lat.length):null;
  const tp={};lat.forEach(e=>{for(const[k,[x,n]]of Object.entries(e.g.topics)){tp[k]=tp[k]||[0,0];tp[k][0]+=x;tp[k][1]+=n}});
  const topics=Object.entries(tp).map(([name,[x,n]])=>({name,x,n,p:Math.round(100*x/n)})).sort((a,b)=>b.p-a.p||a.name.localeCompare(b.name));
  const logs=D.logs.filter(l=>l.user===u.id&&inP(l.at)),trk=D.track.filter(r=>r.user===u.id&&inP(Date.parse(r.day+'T12:00')));
@@ -546,8 +551,7 @@ function rcBars(weeks){const W=600,H=170,mx=Math.max(30,...weeks.map(w=>w.m)),bw
 function rcTrend(ex){if(ex.length<2)return '';const W=600,H=170,n=ex.length,x=i=>40+i*(W-60)/(n-1),y=v=>H-10-(v/100)*(H-30);
  return `<svg class="ch" viewBox="0 0 ${W} ${H+24}" role="img" aria-label="Exam scores over time">${[0,50,80,100].map(v=>`<line x1="34" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#dfe8db" ${v===50||v===80?'stroke-dasharray="4 4"':''}/><text x="28" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#666">${v}</text>`).join('')}
  <polyline fill="none" stroke="#2d6a4a" stroke-width="3" points="${ex.map((e,i)=>x(i)+','+y(e.g.pct)).join(' ')}"/>${ex.map((e,i)=>`<circle cx="${x(i)}" cy="${y(e.g.pct)}" r="4.5" fill="#2d6a4a"/><text x="${x(i)}" y="${y(e.g.pct)-9}" text-anchor="middle" font-size="11" font-weight="700" fill="#111">${e.g.pct}%</text><text x="${x(i)}" y="${H+18}" text-anchor="middle" font-size="10" fill="#666">${ft(e.a.at)}</text>`).join('')}</svg>`}
-V.report=()=>{const u=S.x===me.id?{...(by('users',me.id)||{}),...me}:by('users',S.x);if(!u||(!isStaff()&&u.id!==me.id))return notFound();
- if(!S.act[u.id])loadAct(u.id).then(()=>{if(S.v==='report')render()});
+function rcPages(u){
  const from=Date.parse((S.rf||plus(-90))+'T00:00'),to=Date.parse((S.rt||today())+'T23:59:59'),d=rcData(u,from,to),a=S.act[u.id]||{};
  const per=`${new Date(from).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} – ${new Date(to).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}`;
  const head=`<header class="pgh"><span class="pgb"><svg viewBox="0 0 48 48"><use href="#logo"/></svg>${esc(BRAND.name)}</span><span>${esc(u.name)} · Report card · ${per}</span></header>`;
@@ -564,7 +568,7 @@ V.report=()=>{const u=S.x===me.id?{...(by('users',me.id)||{}),...me}:by('users',
   <p style="font-size:9pt;margin:3mm 0 1.5mm">To work on (below 50%)</p><div class="chips">${miss.slice(0,6).map(t=>`<span class="pill bad">${esc(t.name)} ${t.p}%</span>`).join('')||'<span style="color:#666;font-weight:400">No missing topics</span>'}</div>${foot(1)}</section>`;
  const p2=`<section class="pg">${head}<h2>Exams</h2>${rcTrend(d.ex)}
   <table><thead><tr><th>Exam</th><th>Date</th><th class="n">Marks</th><th class="n">Score</th><th>Level</th></tr></thead><tbody>${d.ex.slice(-12).reverse().map(e=>{const lv=level(e.g.pct);return `<tr><td>${esc(e.t.title)}</td><td class="nw">${ft(e.a.at)}</td><td class="n">${e.g.got}/${e.g.tot}</td><td class="n"><b>${e.g.pct}%</b></td><td><span class="pill ${lv[1]}">${lv[0]}</span></td></tr>`}).join('')||'<tr><td colspan="5" style="color:#666">No exams in this period.</td></tr>'}</tbody></table>
-  <h3>Topic mastery</h3><p style="font-size:8.5pt;color:#666">From the latest attempt of each exam in the period. Strong 80%+, Developing 50–79%, Missing below 50%.</p>${d.topics.slice(0,14).map(t=>trow(t.name,t.p,'')).join('')||'<p style="color:#666">No topic results yet.</p>'}${foot(2)}</section>`;
+  <h3>Topic mastery</h3><p style="font-size:8.5pt;color:#666">From the first attempt of each exam in the period (later attempts are practice). Strong 80%+, Developing 50–79%, Missing below 50%.</p>${d.topics.slice(0,14).map(t=>trow(t.name,t.p,'')).join('')||'<p style="color:#666">No topic results yet.</p>'}${foot(2)}</section>`;
  const bk={},vids=[];(a.media||[]).forEach(r=>{const m=by('media',r.media);if(!m)return;if(m.kind==='book'){bk[m.id]=bk[m.id]||{m,n:0,s:0};bk[m.id].n++;bk[m.id].s+=r.secs}else vids.push({...r,m})});
  const byType={};d.logs.forEach(l=>{byType[l.type]=byType[l.type]||{n:0,m:0};byType[l.type].n++;byType[l.type].m+=+l.mins||0});
  const p3=`<section class="pg">${head}<h2>Study details</h2><h3 style="margin-top:0">Assignments</h3>
@@ -579,17 +583,114 @@ V.report=()=>{const u=S.x===me.id?{...(by('users',me.id)||{}),...me}:by('users',
   <h3>Mentor’s comment</h3><div class="lines">${'<div></div>'.repeat(6)}</div>
   <h3>Parent or guardian’s comment</h3><div class="lines">${'<div></div>'.repeat(3)}</div>
   <div class="sig"><div>Mentor’s signature</div><div>Parent or guardian’s signature</div><div>Date</div></div>${foot(4)}</section>`;
- const bkl=S.lay==='booklet',pages=bkl?`<div class="sheet">${p4}${p1}</div><div class="sheet">${p2}${p3}</div>`:p1+p2+p3+p4;
+ return S.lay==='booklet'?`<div class="sheet">${p4}${p1}</div><div class="sheet">${p2}${p3}</div>`:p1+p2+p3+p4}
+V.report=()=>{const u=S.x===me.id?{...(by('users',me.id)||{}),...me}:by('users',S.x);if(!u||(!isStaff()&&u.id!==me.id))return notFound();
+ if(!S.act[u.id])loadAct(u.id).then(()=>{if(S.v==='report')render()});
+ const bkl=S.lay==='booklet',pages=rcPages(u);
  return `<div class="wrap noprint"><button class="btn sm" data-act="${isStaff()?'student':'tab'}" data-v="${isStaff()?u.id:'progress'}">← ${isStaff()?esc(u.name):'My progress'}</button>
  <div class="rcbar"><label>From<input type="date" data-chg="rf" value="${esc(S.rf)}"></label><label>To<input type="date" data-chg="rt" value="${esc(S.rt)}"></label>
  <label>Layout<select data-chg="lay"><option value="a4" ${bkl?'':'selected'}>4 A4 pages</option><option value="booklet" ${bkl?'selected':''}>Booklet: one A4 sheet, folded</option></select></label><button class="btn pri" data-act="rcprint">Print</button></div>
  <p class="mut sm">${bkl?'Booklet: print in landscape, double-sided, “flip on short edge”, then fold the sheet in half.':'Print the 4 pages (choose A4, no margins). Double-sided printing on 2 sheets works well; staple at the side.'} In the print window you can also choose “Save as PDF”.</p></div>
  <div class="rcpages ${bkl?'bk':''}">${pages}</div>`};
 
+/* ===== Class and school reports ===== */
+const fmtD=ts=>new Date(ts).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+function rng(){S.rf=S.rf||plus(-90);S.rt=S.rt||today();const from=Date.parse(S.rf+'T00:00'),to=Date.parse(S.rt+'T23:59:59');return{from,to,per:fmtD(from)+' – '+fmtD(to)}}
+const lastActive=u=>Math.max(0,...D.attempts.filter(a=>a.user===u.id).map(a=>a.at),...D.logs.filter(l=>l.user===u.id).map(l=>l.at),...D.track.filter(r=>r.user===u.id).map(r=>Date.parse(r.day+'T12:00')),u.last_seen?Date.parse(u.last_seen):0);
+const kpi=(v,l)=>`<div><b>${esc(String(v))}</b><span>${esc(l)}</span></div>`;
+const canClass=c=>!!c&&(me.role==='admin'||me.role==='head'||c.teacher===me.id);
+function stuRow(u,from,to){const d=rcData(u,from,to),done=d.tk.filter(x=>x.s.k==='done').length,late=d.tk.filter(x=>x.s.k==='late').length,last=lastActive(u),flags=[];
+ if(late)flags.push(late+' overdue');
+ if(d.avg!=null&&d.avg<50)flags.push('Exam average '+d.avg+'%');
+ if(d.ex.length>=3){const l=d.ex[d.ex.length-1].g.pct,pr=d.ex.slice(0,-1),pa=Math.round(pr.reduce((s,e)=>s+e.g.pct,0)/pr.length);if(l<=pa-15)flags.push('Scores falling ('+pa+'% → '+l+'%)')}
+ const idle=last?Math.floor((Date.now()-last)/DAY):null;if(idle==null)flags.push('Never active');else if(idle>7)flags.push('Inactive '+idle+' days');else if(!d.days)flags.push('No study in this period');
+ d.svs.forEach(({a,t})=>{const low=(t.key||[]).map((k,i)=>({k,v:+((a.ans||[])[i])})).filter(x=>x.v&&x.v<=3);if(low.length)flags.push('Low self-rating: '+low.map(x=>(x.k.t||x.k.q||'?')+' '+x.v).join(', '))});
+ return{u,d,done,n:d.tk.length,late,avg:d.avg,mins:d.total,days:d.days,last,flags}}
+function grpSum(rows){const N=rows.length,act=rows.filter(r=>r.days>0).length,tn=rows.reduce((s,r)=>s+r.n,0),td=rows.reduce((s,r)=>s+r.done,0),av=rows.map(r=>r.avg).filter(v=>v!=null);
+ const tp={};rows.forEach(r=>r.d.topics.forEach(t=>{tp[t.name]=tp[t.name]||[0,0];tp[t.name][0]+=t.x;tp[t.name][1]+=t.n}));
+ const topics=Object.entries(tp).map(([name,[x,n]])=>({name,p:Math.round(100*x/n)})).sort((a,b)=>a.p-b.p||a.name.localeCompare(b.name));
+ const sv={};rows.forEach(r=>r.d.svs.forEach(({a,t})=>{const o=sv[t.id]=sv[t.id]||{t,q:(t.key||[]).map(()=>[0,0]),n:0};o.n++;(t.key||[]).forEach((k,i)=>{const v=+((a.ans||[])[i]);if(v){o.q[i][0]+=v;o.q[i][1]++}})}));
+ const weeks=rows.length?rows[0].d.weeks.map((w,i)=>({...w,m:rows.reduce((s,r)=>s+((r.d.weeks[i]||{}).m||0),0)})):[];
+ return{N,act,comp:tn?Math.round(100*td/tn):null,avg:av.length?Math.round(av.reduce((a,b)=>a+b,0)/av.length):null,mins:rows.reduce((s,r)=>s+r.mins,0),late:rows.reduce((s,r)=>s+r.late,0),need:rows.filter(r=>r.flags.length).length,topics,sv:Object.values(sv),weeks}}
+// side-by-side bars: exam average and completion for each student, class or school
+function hbars(items,label){const it=items.slice(0,40),rh=it.length>18?15:24,bh=rh>20?8:5.5,W=640,L=160,H=it.length*rh+30,sc=v=>(W-L-44)*v/100;
+ return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${[0,50,80,100].map(v=>`<line x1="${L+sc(v)}" x2="${L+sc(v)}" y1="2" y2="${H-22}" stroke="#dfe8db" ${v===50||v===80?'stroke-dasharray="4 4"':''}/><text x="${L+sc(v)}" y="${H-8}" text-anchor="middle" font-size="10" fill="#666">${v}%</text>`).join('')}
+ ${it.map((x,i)=>{const y=4+i*rh,nmx=x.name.length>24?x.name.slice(0,23)+'…':x.name;return `<text x="${L-6}" y="${y+bh+3}" text-anchor="end" font-size="${rh>20?11:9.5}" fill="#111">${esc(nmx)}</text>
+  ${x.a!=null?`<rect x="${L}" y="${y}" width="${Math.max(1,sc(x.a))}" height="${bh}" rx="2" fill="#2d6a4a"/><text x="${L+sc(x.a)+4}" y="${y+bh-1}" font-size="${rh>20?9:7.5}" fill="#111">${x.a}%</text>`:`<text x="${L+2}" y="${y+bh-1}" font-size="${rh>20?9:7.5}" fill="#888">no exam</text>`}
+  ${x.b!=null?`<rect x="${L}" y="${y+bh+1.5}" width="${Math.max(1,sc(x.b))}" height="${bh}" rx="2" fill="#d9a441"/><text x="${L+sc(x.b)+4}" y="${y+2*bh}" font-size="${rh>20?9:7.5}" fill="#111">${x.b}%</text>`:''}`}).join('')}</svg>
+ <p class="lg"><span style="background:#2d6a4a"></span>Exam average (first attempts) <span style="background:#d9a441"></span>Assignments completed${items.length>40?` · first 40 of ${items.length} shown`:''}</p>`}
+const hbarsH=n=>(Math.min(n,40)*(Math.min(n,40)>18?15:24)+30)*182/640+8;
+function svBlock(sv){return sv.slice(0,2).map(o=>({h:13+6+(o.t.key||[]).length*7,html:`<h3>${esc(o.t.title)}</h3><p style="font-size:8.5pt;color:#666">Survey · ${o.n} answer${o.n===1?'':'s'} · average score for each question</p>${(o.t.key||[]).map((k,i)=>{const[s,n]=o.q[i],mx=+k.max||10,av=n?s/n:0;return `<div class="trow"><span>${esc(k.t||k.q||'')}</span><div class="meter"><i style="width:${n?Math.round(100*av/mx):0}%;background:var(--acc)"></i></div><b>${n?av.toFixed(1):'—'}</b><span style="color:#666">of ${mx}</span><span></span></div>`}).join('')}`}))}
+function attnRows(rows,wc){return rows.filter(r=>r.flags.length).sort((a,b)=>b.flags.length-a.flags.length||a.u.name.localeCompare(b.u.name)).map(r=>`<tr><td>${esc(r.u.name)}</td>${wc?`<td>${esc(clsNames(r.u)||'—')}</td>`:''}<td>${r.flags.map(f=>`<span class="pill bad" style="display:inline-block;margin:1px 3px 1px 0">${esc(f)}</span>`).join('')}</td></tr>`)}
+// lay blocks out on A4 pages; long tables continue on the next page with their header
+function pack(first,head,blocks){const CAP=248,pages=[];let cur=first.html,used=first.h;const np=()=>{pages.push(cur);cur=head;used=0};
+ for(const b of blocks){
+  if(b.rows){const th=(b.title?13:0)+6.5;
+   if(!b.rows.length){const h=th+7;if(used+h>CAP)np();cur+=(b.title?`<h3>${b.title}</h3>`:'')+`<table><thead>${b.head}</thead><tbody><tr><td colspan="${b.cols}" style="color:#666">${b.empty}</td></tr></tbody></table>`;used+=h;continue}
+   let rows=b.rows.slice(),cont=false;
+   while(rows.length){let fit=Math.floor((CAP-used-th)/b.rh);if(fit<3&&used>0){np();fit=Math.floor((CAP-th)/b.rh)}
+    const take=rows.splice(0,Math.max(1,fit));cur+=(b.title?`<h3>${b.title}${cont?' (continued)':''}</h3>`:'')+`<table><thead>${b.head}</thead><tbody>${take.join('')}</tbody></table>`;used+=th+take.length*b.rh;cont=true;if(rows.length)np()}}
+  else{if(used+b.h>CAP&&used>0)np();cur+=b.html;used+=b.h}}
+ pages.push(cur);const n=pages.length;
+ return pages.map((p,i)=>`<section class="pg">${p}<footer class="pgf"><span>${esc(BRAND.name)} Self-Study LMS · printed ${new Date().toLocaleDateString('en-GB')}</span><span>${i+1} / ${n}</span></footer></section>`).join('')}
+const rHead=(title,kind,per)=>`<header class="pgh"><span class="pgb"><svg viewBox="0 0 48 48"><use href="#logo"/></svg>${esc(BRAND.name)}</span><span>${esc(title)} · ${esc(kind)} · ${per}</span></header>`;
+const rCover=(kind,title,lines,per)=>({h:62,html:`<div class="cov"><svg viewBox="0 0 48 48"><use href="#logo"/></svg><div><b>${esc(BRAND.name)}</b><span>${esc(kind)} · ${per}</span></div></div><div class="who2"><b>${esc(title)}</b>${lines.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`});
+function rBar(back,lay){const bkl=S.lay==='booklet';return `<div class="wrap noprint">${back}<div class="rcbar"><label>From<input type="date" data-chg="rf" value="${esc(S.rf)}"></label><label>To<input type="date" data-chg="rt" value="${esc(S.rt)}"></label>
+ <span class="row" style="align-self:end">${[['30','Last 30 days'],['90','Last 90 days'],['year','This school year'],['all','Everything']].map(([v,l])=>`<button class="chip" data-act="rng" data-v="${v}">${l}</button>`).join('')}</span>
+ ${lay?`<label>Layout<select data-chg="lay"><option value="a4" ${bkl?'':'selected'}>4 A4 pages each</option><option value="booklet" ${bkl?'selected':''}>Booklet: one folded A4 sheet each</option></select></label>`:''}<button class="btn pri" data-act="rcprint">Print</button></div>
+ <p class="mut sm">Print on A4 with no margins, or choose “Save as PDF” in the print window.${lay&&bkl?' Booklet: landscape, double-sided, flip on short edge.':''}</p></div>`}
+const kpBlock=g=>({h:13+48,html:`<h3>At a glance</h3><div class="kp">${kpi(g.N?g.act+' / '+g.N:'0','Students active in the period')}${kpi(g.comp==null?'—':g.comp+'%','Assignments completed'+(g.late?' · '+g.late+' overdue':''))}${kpi(g.avg==null?'—':g.avg+'%','Exam average (first attempts)')}${kpi(hm(g.mins),'Total study time')}${kpi(g.N?hm(g.mins/g.N):'—','Study time per student')}${kpi(g.need,'Students who need attention')}</div>`});
+const weekBlock=g=>g.weeks.length?{h:13+62,html:`<h3>Study time per week (minutes, all students)</h3>${rcBars(g.weeks)}`}:{h:0,html:''};
+const topicBlock=(g,lead)=>({h:13+6+Math.max(1,Math.min(14,g.topics.length))*7,html:`<h3>Topic mastery</h3><p style="font-size:8.5pt;color:#666">${lead} Weakest topics first.</p>${g.topics.slice(0,14).map(t=>trow(t.name,t.p,'')).join('')||'<p style="color:#666">No exam results in this period.</p>'}`});
+const signBlock=(who,a,b)=>({h:13+5*8.5+22,html:`<h3>${who}’s comment</h3><div class="lines">${'<div></div>'.repeat(5)}</div><div class="sig"><div>${a}</div><div>${b}</div><div>Date</div></div>`});
+
+V.creport=()=>{const c=clsBy(S.x);if(!canClass(c))return notFound();
+ const {from,to,per}=rng(),us=students().filter(u=>u.classes.includes(c.id)).sort((a,b)=>a.name.localeCompare(b.name)),rows=us.map(u=>stuRow(u,from,to)),g=grpSum(rows);
+ const bands=[['Strong 80%+',rows.filter(r=>r.avg!=null&&r.avg>=80).length,'good'],['Developing 50–79%',rows.filter(r=>r.avg!=null&&r.avg>=50&&r.avg<80).length,'mid'],['Below 50%',rows.filter(r=>r.avg!=null&&r.avg<50).length,'bad'],['No exam yet',rows.filter(r=>r.avg==null).length,'neu']];
+ const tks=D.tasks.filter(t=>us.some(u=>targets(t,u))).filter(t=>{const d=t.due?Date.parse(t.due+'T12:00'):t.at;return d>=from&&d<=to+14*DAY});
+ const trs=tks.map(t=>{const as=us.filter(u=>targets(t,u)),st=as.map(u=>status(t,u.id)),dn=st.filter(s=>s.k==='done'),sc=t.type==='exam'?dn.map(s=>s.g&&s.g.pct).filter(v=>v!=null):[];
+  return `<tr><td>${esc(t.title)}</td><td>${TYPE[t.type]}</td><td class="nw">${fd(t.due)}</td><td class="n">${dn.length}/${as.length}</td><td class="n">${st.filter(s=>s.k==='late').length||''}</td><td class="n">${sc.length?Math.round(sc.reduce((a,b)=>a+b,0)/sc.length)+'%':'—'}</td></tr>`});
+ const blocks=[kpBlock(g),{h:13+9,html:`<h3>Exam levels</h3><div class="chips">${bands.map(b=>`<span class="pill ${b[2]}">${b[0]}: ${b[1]}</span>`).join('')}</div>`},weekBlock(g),
+  {title:'Students',cols:8,rh:6.4,empty:'No students in this class.',head:'<tr><th>Student</th><th class="n">Exam avg</th><th class="n">Done</th><th class="n">Overdue</th><th class="n">Study</th><th class="n">Days</th><th>Last active</th><th>Status</th></tr>',
+   rows:rows.map(r=>`<tr><td>${esc(r.u.name)}</td><td class="n">${r.avg==null?'—':r.avg+'%'}</td><td class="n">${r.done}/${r.n}</td><td class="n">${r.late||''}</td><td class="n nw">${hm(r.mins)}</td><td class="n">${r.days}</td><td class="nw">${ago(r.last)}</td><td><span class="pill ${r.flags.length?'bad':'good'}">${r.flags.length?'Needs attention':'On track'}</span></td></tr>`)},
+  ...(rows.length?[{h:13+hbarsH(rows.length),html:`<h3>Students compared</h3>${hbars(rows.map(r=>({name:r.u.name,a:r.avg,b:r.n?Math.round(100*r.done/r.n):null})),'Exam average and completion by student')}`}]:[]),
+  topicBlock(g,'All students’ first attempts together.'),
+  {title:'Assignments',cols:6,rh:6.4,empty:'No assignments in this period.',head:'<tr><th>Assignment</th><th>Type</th><th>Due</th><th class="n">Done</th><th class="n">Overdue</th><th class="n">Avg score</th></tr>',rows:trs},
+  ...svBlock(g.sv),
+  {title:'Needs attention',cols:2,rh:8,empty:'Every student is on track in this period.',head:'<tr><th>Student</th><th>Why</th></tr>',rows:attnRows(rows,false)},
+  signBlock('Class teacher','Class teacher','School admin')];
+ const cov=rCover('Class report',c.name,['School: '+(schName(c.school)||'—'),'Class teacher: '+nm(c.teacher),'Students: '+g.N,'Period: '+per],per);
+ return rBar(`<div class="row"><button class="btn sm" data-act="back">← Back</button><button class="btn sm" data-act="allrc" data-v="${c.id}">Print all report cards of this class</button></div>`)+`<div class="rcpages">${pack(cov,rHead(c.name,'Class report',per),blocks)}</div>`};
+
+V.sreport=()=>{const all=S.x==='all',sc=all?null:D.schools.find(x=>x.id===S.x);
+ if(all?me.role!=='admin':(!sc||!(me.role==='admin'||(me.role==='head'&&me.school===sc.id))))return notFound();
+ const {from,to,per}=rng(),memo={},R=u=>memo[u.id]||(memo[u.id]=stuRow(u,from,to));let us,units,title,lines,kind;
+ if(all){us=students();units=D.schools.map(x=>({name:x.name,sub:'',us:us.filter(u=>u.school===x.id)}));const ns=us.filter(u=>!u.school);if(ns.length)units.push({name:'No school',sub:'',us:ns});
+  title='All schools';kind='Schools report';lines=['Schools: '+D.schools.length,'Classes: '+D.classes.length,'Teachers: '+mentorsAll().filter(u=>u.role!=='admin').length,'Period: '+per]}
+ else{const cls=D.classes.filter(c=>c.school===sc.id),inC=u=>u.classes.some(id=>cls.some(c=>c.id===id));us=students().filter(u=>u.school===sc.id||inC(u));
+  units=cls.map(c=>({name:c.name,sub:nm(c.teacher),us:us.filter(u=>u.classes.includes(c.id))}));const nc=us.filter(u=>!inC(u));if(nc.length)units.push({name:'Not in a class',sub:'',us:nc});
+  title=sc.name;kind='School report';lines=['Classes: '+cls.length,'Teachers: '+mentorsAll().filter(u=>u.school===sc.id&&u.role!=='admin').length,'School admin: '+(D.users.filter(u=>u.role==='head'&&u.school===sc.id).map(u=>u.name).join(', ')||'—'),'Period: '+per]}
+ const rows=us.map(R),g=grpSum(rows),U=units.map(x=>({...x,g:grpSum(x.us.map(R))}));
+ const inP=x=>x>=from&&x<=to,te=all?[]:mentorsAll().filter(u=>u.school===sc.id&&u.role!=='admin').sort((a,b)=>a.name.localeCompare(b.name));
+ const blocks=[kpBlock(g),weekBlock(g),
+  ...(U.length?[{h:13+hbarsH(U.length),html:`<h3>${all?'Schools':'Classes'} compared</h3>${hbars(U.map(x=>({name:x.name,a:x.g.avg,b:x.g.comp})),(all?'Schools':'Classes')+' compared')}`}]:[]),
+  {title:all?'Schools':'Classes',cols:all?7:8,rh:6.4,empty:all?'No schools yet.':'No classes yet.',head:`<tr><th>${all?'School':'Class'}</th>${all?'':'<th>Teacher</th>'}<th class="n">Students</th><th class="n">Active</th><th class="n">Completed</th><th class="n">Exam avg</th><th class="n">Study / student</th><th class="n">Attention</th></tr>`,
+   rows:U.map(x=>`<tr><td>${esc(x.name)}</td>${all?'':`<td>${esc(x.sub||'—')}</td>`}<td class="n">${x.g.N}</td><td class="n">${x.g.N?Math.round(100*x.g.act/x.g.N)+'%':'—'}</td><td class="n">${x.g.comp==null?'—':x.g.comp+'%'}</td><td class="n">${x.g.avg==null?'—':x.g.avg+'%'}</td><td class="n nw">${x.g.N?hm(x.g.mins/x.g.N):'—'}</td><td class="n">${x.g.need||''}</td></tr>`)},
+  ...(all?[]:[{title:'Teachers',cols:5,rh:6.4,empty:'No teachers in this school yet.',head:'<tr><th>Teacher</th><th>Classes</th><th class="n">Students</th><th class="n">Assignments set</th><th class="n">Notes sent</th></tr>',
+   rows:te.map(t=>{const tc=D.classes.filter(c=>c.teacher===t.id);return `<tr><td>${esc(t.name)}${t.role==='head'?' <span class="pill neu">School admin</span>':''}</td><td>${esc(tc.map(c=>c.name).join(', ')||'—')}</td><td class="n">${students().filter(u=>u.classes.some(id=>tc.some(c=>c.id===id))).length}</td><td class="n">${D.tasks.filter(x=>x.by===t.id&&inP(x.at)).length}</td><td class="n">${D.notes.filter(n=>n.by===t.id&&inP(n.at)).length}</td></tr>`})}]),
+  topicBlock(g,'First attempts of all students together.'),...svBlock(g.sv),
+  {title:'Needs attention',cols:3,rh:8,empty:'Every student is on track in this period.',head:'<tr><th>Student</th><th>Class</th><th>Why</th></tr>',rows:attnRows(rows,true).slice(0,60)},
+  signBlock(all?'Admin':'School admin',all?'Admin':'School admin','Principal')];
+ return rBar(`<button class="btn sm" data-act="back">← Back</button>`)+`<div class="rcpages">${pack(rCover(kind,title,lines,per),rHead(title,kind,per),blocks)}</div>`};
+
+V.allrc=()=>{const c=clsBy(S.x);if(!canClass(c))return notFound();rng();const us=students().filter(u=>u.classes.includes(c.id)).sort((a,b)=>a.name.localeCompare(b.name)),bkl=S.lay==='booklet';
+ const miss=us.filter(u=>!S.act[u.id]);if(miss.length&&!S.allL){S.allL=1;Promise.all(miss.map(u=>loadAct(u.id))).then(()=>{miss.forEach(u=>{S.act[u.id]=S.act[u.id]||{}});S.allL=0;if(S.v==='allrc')render()})}
+ return rBar(`<button class="btn sm" data-act="back">← Back</button> <b style="margin-left:8px">${esc(c.name)}: ${us.length} report card${us.length===1?'':'s'}</b>${miss.length?' <span class="mut sm">Loading reading and viewing records…</span>':''}`,1)+`<div class="rcpages ${bkl?'bk':''}">${us.map(u=>rcPages(u)).join('')||'<p class="card">No students in this class.</p>'}</div>`};
+
 /* ===== Mentor and admin views ===== */
 V.students=()=>{let list=students().map(u=>({u,s:summary(u)}));if(S.cls)list=list.filter(x=>x.u.classes.includes(S.cls));if(S.sch)list=list.filter(x=>(x.u.school||'none')===S.sch);const need=list.filter(x=>x.s.flags.length);if(S.flt==='need')list=need;
  const av=list.map(x=>x.s.avg).filter(v=>v!=null);
- return `<div class="wrap"><h1>${me.role==='admin'?'All students':'My students'}</h1>
+ return `<div class="wrap"><div class="row sp"><h1>${me.role==='admin'?'All students':me.role==='head'?'Students of '+esc(schName(me.school)||'my school'):'My students'}</h1>${S.cls&&clsBy(S.cls)?`<button class="btn" data-act="creport" data-v="${S.cls}">Class report: ${esc(clsBy(S.cls).name)}</button>`:''}</div>
  <div class="stats">${stat(list.length,'Students')}${stat(need.length,'Need attention')}${stat(av.length?Math.round(av.reduce((a,b)=>a+b,0)/av.length)+'%':'—','Average exam score')}${stat(list.reduce((a,x)=>a+x.s.late,0),'Overdue assignments')}</div>
  <div class="row" style="margin-bottom:12px"><button class="chip" aria-pressed="${S.flt==='all'}" data-act="flt" data-v="all">All</button><button class="chip" aria-pressed="${S.flt==='need'}" data-act="flt" data-v="need">Needs attention</button>
  ${me.role==='admin'&&D.schools.length?`<select data-chg="sch" aria-label="Filter by school" style="width:auto"><option value="">All schools</option>${D.schools.map(x=>`<option value="${x.id}" ${S.sch===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="none" ${S.sch==='none'?'selected':''}>No school</option></select>`:''}
@@ -611,18 +712,18 @@ V.assign=()=>{let ts=[...D.tasks].sort((a,b)=>(b.due||'')>(a.due||'')?1:-1);if(S
  return `<div class="wrap"><div class="row sp"><h1>Assignments</h1><span class="row">${me.role==='admin'?'<button class="btn" data-act="samples">Add sample quizzes and surveys</button>':''}<button class="btn pri" data-act="edit" data-v="">New assignment</button></span></div>
  <div class="row" style="margin-bottom:12px">${['all',...Object.keys(TYPE)].map(k=>`<button class="chip" aria-pressed="${S.tf===k}" data-act="tf" data-v="${k}">${k==='all'?'All':TYPE[k]}</button>`).join('')}</div>
  <section class="card"><table class="stack"><thead><tr><th>Assignment</th><th>Assigned to</th><th>Due</th><th>Completed</th><th class="n">Avg score</th><th></th></tr></thead><tbody>${ts.map(t=>{const as=assignees(t),dn=as.filter(u=>status(t,u.id).k==='done');
- const sc=t.type==='exam'?dn.map(u=>grade(t,lastAtt(u.id,t.id)).pct):[],p=as.length?Math.round(100*dn.length/as.length):0;
+ const sc=t.type==='exam'?dn.map(u=>grade(t,firstAtt(u.id,t.id)).pct):[],p=as.length?Math.round(100*dn.length/as.length):0;
  return `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap">${ic('i-'+t.type)}<button class="lnk" data-act="task" data-v="${t.id}">${esc(t.title)}</button></span><small class="mut">${TYPE[t.type]}${t.subject?' · '+esc(t.subject):''} · by ${esc(nm(t.by))}</small></td><td>${esc(who(t))}${(t.excluded||[]).length?` <span class="pill mid">cancelled in ${t.excluded.length}</span>`:''}</td><td class="nw ${t.due&&t.due<today()?'badt':''}">${fd(t.due)}</td>
  <td><span class="row nw"><span class="meter w"><i style="width:${p}%;background:var(--acc)"></i></span><span class="sm">${dn.length}/${as.length}</span></span></td><td class="n">${sc.length?Math.round(sc.reduce((a,b)=>a+b,0)/sc.length)+'%':'—'}</td><td>${me.role==='admin'||t.by===me.id?`<button class="btn sm" data-act="edit" data-v="${t.id}">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="6" class="mut">No assignments yet. Create the first one.</td></tr>'}</tbody></table></section></div>`};
 V.task=()=>{const t=by('tasks',S.x);if(!t)return notFound();const as=assignees(t),L=url(t.link),m=t.media?by('media',t.media):null;
  const rows=as.map(u=>{const st=status(t,u.id),det=st.a?hm((st.a.secs||0)/60):st.tot?[hm(st.tot.mins),st.tot.pages?st.tot.pages+' pages':'',st.l&&st.l.rating?'understanding '+st.l.rating+'/5':''].filter(Boolean).join(' · '):'';
  return `<tr><td><button class="lnk" data-act="student" data-v="${u.id}">${esc(u.name)}</button></td><td>${esc(clsNames(u))}</td><td><span class="pill ${PILL[st.k]}">${esc(st.txt)}</span></td><td class="nw">${st.a?ft(st.a.at):st.l?ft(st.l.at):''}</td><td>${esc(det)}</td><td>${st.a?`<button class="btn sm" data-act="result" data-v="${st.a.id}">Answers</button>`:st.l&&st.l.note?esc(st.l.note):''}</td></tr>`}).join('');
  const tc=t.to&&t.to.length?[]:(t.all?D.classes:D.classes.filter(c=>(t.class_ids||[]).includes(c.id))).filter(c=>me.role==='admin'||c.teacher===me.id);
- const ctl=tc.length?`<section class="card"><h2>Classes</h2><p class="mut sm">${t.all?'Sent to all classes. ':''}A class teacher can cancel this assignment for their own class.</p>${tc.map(c=>{const ex=(t.excluded||[]).includes(c.id);return `<div class="mini" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(c.name)}${me.role==='admin'&&c.teacher!==me.id?` <small class="mut">${esc(nm(c.teacher))}</small>`:''}</span><span class="pill ${ex?'bad':'good'}">${ex?'Cancelled':'Active'}</span><button class="btn sm" data-act="cancelcls" data-v="${t.id}|${c.id}|${ex?0:1}">${ex?'Restore':'Cancel for this class'}</button></div>`}).join('')}</section>`:'';
+ const ctl=tc.length?`<section class="card"><h2>Classes</h2><p class="mut sm">${t.all?'Sent to all classes. ':''}A class teacher can cancel this assignment for their own class.</p>${tc.map(c=>{const ex=(t.excluded||[]).includes(c.id);return `<div class="mini" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(c.name)}${(me.role==='admin'||me.role==='head')&&c.teacher!==me.id?` <small class="mut">${esc(nm(c.teacher))}</small>`:''}</span><span class="pill ${ex?'bad':'good'}">${ex?'Cancelled':'Active'}</span><button class="btn sm" data-act="cancelcls" data-v="${t.id}|${c.id}|${ex?0:1}">${ex?'Restore':'Cancel for this class'}</button></div>`}).join('')}</section>`:'';
  let ia='';if(t.type==='survey'){const rs=as.map(u=>lastAtt(u.id,t.id)).filter(Boolean);
   if(rs.length)ia=`<section class="card"><h2>Results</h2><p class="mut sm">Latest answer of each student (n = ${rs.length}).</p>${svRows(t,rs,true)}</section>
   <section class="card"><h2>Answers by student</h2><div class="scroll"><table><thead><tr><th>Student</th>${t.key.map(k=>`<th class="n">${esc(k.t||'Q')}</th>`).join('')}</tr></thead><tbody>${rs.map(a=>`<tr><td>${esc(nm(a.user))}</td>${t.key.map((k,i)=>`<td class="n">${esc((a.ans||[])[i]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`}
- else if(t.type==='exam'){const gs=as.map(u=>lastAtt(u.id,t.id)).filter(Boolean).map(a=>grade(t,a));
+ else if(t.type==='exam'){const gs=as.map(u=>firstAtt(u.id,t.id)).filter(Boolean).map(a=>grade(t,a));
  if(gs.length){const tt={};gs.forEach(g=>{for(const[n,[x,mm]]of Object.entries(g.topics)){tt[n]=tt[n]||[0,0];tt[n][0]+=x;tt[n][1]+=mm}});
   ia=`<section class="card"><h2>Topic averages for the group</h2>${Object.entries(tt).map(([n,[x,mm]])=>trow(n,Math.round(100*x/mm),`<span class="mut">${x}/${mm} marks</span>`)).join('')}</section>
   <section class="card"><h2>Question analysis</h2><p class="mut sm">Share of students who answered each question correctly, latest attempts (n = ${gs.length}).</p><table class="stack"><thead><tr><th>Q</th><th>Key</th><th>Topic</th><th>Correct</th></tr></thead><tbody>${t.key.map((k,i)=>{const c=gs.filter(g=>g.q[i]&&g.q[i].ok).length,p=Math.round(100*c/gs.length);
@@ -659,7 +760,7 @@ V.edit=()=>{const t=S.x?by('tasks',S.x):null;if(S.x&&!t)return notFound();const 
 V.classes=()=>{const cl=myClasses();
  return `<div class="wrap narrow"><h1>Classes</h1><p class="mut">${me.school?`School: <b>${esc(schName(me.school))}</b>. `:''}Students join a class with its code on their Home page. You see the work of the students in your classes.</p>
  <form class="card join" data-form="newclass"><input name="name" required placeholder="New class name, e.g. AS-12A Maths" aria-label="New class name" style="max-width:none;flex:1;text-transform:none;letter-spacing:0"><button class="btn pri">Create class</button></form>
- <section class="card"><table class="stack"><thead><tr><th>Class</th><th>Code</th><th class="n">Students</th>${me.role==='admin'?'<th>Mentor</th>':''}<th></th></tr></thead><tbody>${cl.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.code?`<span class="code">${esc(c.code)}</span>`:'—'}</td><td class="n">${students().filter(u=>u.classes.includes(c.id)).length}</td>${me.role==='admin'?`<td>${esc(nm(c.teacher))}</td>`:''}<td><button class="btn sm" data-act="clsm" data-v="${c.id}">Manage</button></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No classes yet.</td></tr>'}</tbody></table></section>
+ <section class="card"><table class="stack"><thead><tr><th>Class</th><th>Code</th><th class="n">Students</th>${me.role==='admin'?'<th>Mentor</th>':''}<th></th></tr></thead><tbody>${cl.map(c=>`<tr><td>${esc(c.name)}</td><td>${c.code?`<span class="code">${esc(c.code)}</span>`:'—'}</td><td class="n">${students().filter(u=>u.classes.includes(c.id)).length}</td>${me.role==='admin'?`<td>${esc(nm(c.teacher))}</td>`:''}<td><span class="row"><button class="btn sm" data-act="creport" data-v="${c.id}">Class report</button><button class="btn sm" data-act="clsm" data-v="${c.id}">Manage</button></span></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No classes yet.</td></tr>'}</tbody></table></section>
  ${me.role==='admin'?`<p class="mut sm">Roles, passwords and class places are managed under <b>People</b>.</p>`:''}</div>`};
 V.topics=()=>{const tp={};D.tasks.filter(t=>t.type==='exam').forEach(t=>(t.key||[]).forEach(k=>{tp[k.t]=(tp[k.t]||0)+1}));
  const agg={};students().forEach(u=>mastery(u.id).forEach(m=>{agg[m.name]=agg[m.name]||[0,0];agg[m.name][0]+=m.x;agg[m.name][1]+=m.n}));const names=Object.keys(tp).sort();
@@ -668,40 +769,46 @@ V.topics=()=>{const tp={};D.tasks.filter(t=>t.type==='exam').forEach(t=>(t.key||
  return `<tr><td>${esc(n)}</td><td class="n">${tp[n]}</td><td class="n">${p==null?'—':`<span class="pill ${level(p)[1]}">${p}%</span>`}</td><td><input type="url" data-topic="${esc(n)}" value="${esc(D.res[n]||'')}" placeholder="https://" aria-label="Study resource link for ${esc(n)}"></td></tr>`}).join('')||'<tr><td colspan="4" class="mut">No topics yet. Create an exam with an answer key first.</td></tr>'}</tbody></table>
  <div class="row sp" style="margin-top:14px"><span class="mut sm">Links must start with https://</span><button class="btn pri">Save links</button></div></form></div>`};
 
-V.people=()=>{const us=[...D.users].sort((a,b)=>({admin:0,mentor:1,student:2}[a.role]-{admin:0,mentor:1,student:2}[b.role])||a.name.localeCompare(b.name)),req=us.filter(u=>u.requested==='mentor'&&u.role==='student');
- return `<div class="wrap"><h1>People</h1>${req.length?`<section class="card"><h2>Mentor requests</h2>${req.map(u=>`<div class="mini" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(u.name)} <small class="mut">${esc(u.user)} · joined ${ft(Date.parse(u.created_at))}</small></span><span class="row"><button class="btn sm pri" data-act="approve" data-v="${u.id}">Make mentor</button><button class="btn sm" data-act="decline" data-v="${u.id}">Decline</button></span></div>`).join('')}</section>`:''}
+V.people=()=>{const RO={admin:0,head:1,mentor:2,student:3},us=[...D.users].sort((a,b)=>RO[a.role]-RO[b.role]||a.name.localeCompare(b.name)),head=me.role==='head',req=head?D.pool.filter(u=>u.requested==='mentor'&&u.role==='student'):us.filter(u=>u.requested==='mentor'&&u.role==='student');
+ return `<div class="wrap"><h1>${head?'People in '+esc(schName(me.school)||'my school'):'People'}</h1>${req.length?`<section class="card"><h2>Mentor requests</h2>${head?'<p class="mut sm">Accepting a request makes the person a mentor in your school.</p>':''}${req.map(u=>`<div class="mini" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(u.name)} <small class="mut">${esc(u.user)} · joined ${ft(Date.parse(u.created_at))}</small></span><span class="row"><button class="btn sm pri" data-act="approve" data-v="${u.id}">Make mentor</button><button class="btn sm" data-act="decline" data-v="${u.id}">Decline</button></span></div>`).join('')}</section>`:''}
  <section class="card"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>School</th><th>Classes</th><th>Last seen</th><th>Status</th><th></th></tr></thead><tbody>${us.map(u=>`<tr><td>${esc(u.name)}<small class="mut">${esc(u.user)}</small></td><td>${ROLE[u.role]}${u.requested?' <span class="pill mid">wants mentor</span>':''}</td><td>${esc(schName(u.school)||'—')}</td><td>${esc(u.role==='student'?clsNames(u)||'—':D.classes.filter(c=>c.teacher===u.id).map(c=>c.name).join(', ')||'—')}</td><td class="nw">${ago(u.last_seen?Date.parse(u.last_seen):0)}</td><td>${u.status==='blocked'?'<span class="pill bad">Blocked</span>':'<span class="pill good">Active</span>'}</td><td><button class="btn sm" data-act="person" data-v="${u.id}">Manage</button></td></tr>`).join('')}</tbody></table></section>
- <p class="mut sm">There is no e-mail. When someone forgets their password, set a new one here (mentors can do it for their own students) and give it to them in person.</p></div>`};
-function personModal(id){const u=by('users',id);if(!u)return;const adm=me.role==='admin';
+ <p class="mut sm">There is no e-mail. When someone forgets their password, set a new one here (${head?'you can do it for the students and teachers of your school':'school admins can do it for their school, mentors for their own students'}) and give it to them in person.</p></div>`};
+function personModal(id){const u=by('users',id);if(!u)return;const adm=me.role==='admin',mgr=adm||(me.role==='head'&&['student','mentor'].includes(u.role));
  openModal(`<h2>${esc(u.name)}</h2><p class="mut sm">${esc(u.user)} · ${ROLE[u.role]}</p>
- ${adm?`<form data-form="role" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r1" style="margin:0;flex-basis:100%">Role</label><select id="r1" name="role" style="max-width:220px">${['student','mentor','admin'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${ROLE[r]}</option>`).join('')}</select><button class="btn">Save role</button></form>`:''}
+ ${adm?`<form data-form="role" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r1" style="margin:0;flex-basis:100%">Role</label><select id="r1" name="role" style="max-width:220px">${['student','mentor','head','admin'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${ROLE[r]}</option>`).join('')}</select><button class="btn">Save role</button><span class="mut sm" style="flex-basis:100%">A school admin runs one school: put the person in a school first.</span></form>`:''}
  ${adm?`<form data-form="setsch" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r4" style="margin:0;flex-basis:100%">School</label><select id="r4" name="s" style="max-width:220px"><option value="">No school</option>${D.schools.map(x=>`<option value="${x.id}" ${u.school===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn">Save school</button></form>`:''}
  <form data-form="setpw" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r2" style="margin:0;flex-basis:100%">New password</label><input id="r2" name="p" type="text" minlength="6" required autocomplete="off" style="max-width:220px;text-transform:none;letter-spacing:0"><button class="btn">Set password</button></form>
- ${adm&&u.role==='student'?`<form data-form="addcls" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r3" style="margin:0;flex-basis:100%">Classes: ${esc(clsNames(u)||'none')}</label><select id="r3" name="c" style="max-width:220px">${D.classes.map(c=>`<option value="${c.id}">${u.classes.includes(c.id)?'Remove from ':'Add to '}${esc(c.name)}</option>`).join('')}</select><button class="btn">Apply</button></form>`:''}
- <div class="row sp" style="margin-top:18px">${adm&&u.id!==me.id?`<button class="btn" data-act="block" data-v="${u.id}">${u.status==='blocked'?'Unblock':'Block'}</button>`:'<span></span>'}<button class="btn pri" data-act="close">Done</button></div>`)}
-V.schools=()=>{const groups=[...D.schools.map(x=>({id:x.id,name:x.name})),{id:'',name:'No school yet'}];
+ ${mgr&&u.role==='student'?`<form data-form="addcls" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r3" style="margin:0;flex-basis:100%">Classes: ${esc(clsNames(u)||'none')}</label><select id="r3" name="c" style="max-width:220px">${D.classes.map(c=>`<option value="${c.id}">${u.classes.includes(c.id)?'Remove from ':'Add to '}${esc(c.name)}</option>`).join('')}</select><button class="btn">Apply</button></form>`:''}
+ <div class="row sp" style="margin-top:18px">${mgr&&u.id!==me.id?`<button class="btn" data-act="block" data-v="${u.id}">${u.status==='blocked'?'Unblock':'Block'}</button>`:'<span></span>'}<button class="btn pri" data-act="close">Done</button></div>`)}
+V.schools=()=>{const head=me.role==='head',groups=head?D.schools.filter(x=>x.id===me.school).map(x=>({id:x.id,name:x.name})):[...D.schools.map(x=>({id:x.id,name:x.name})),{id:'',name:'No school yet'}];
+ if(head&&!groups.length)return `<div class="wrap narrow"><h1>My school</h1><p class="card">You are not linked to a school yet. Ask the admin to put you in your school.</p></div>`;
  const card=g=>{const tch=mentorsAll().filter(u=>(u.school||'')===g.id),cls=D.classes.filter(c=>(c.school||'')===g.id),stu=students().filter(u=>(u.school||'')===g.id);
   if(!g.id&&!tch.length&&!cls.length&&!stu.length)return '';
-  const others=mentorsAll().filter(u=>(u.school||'')!==g.id);
-  return `<section class="card"><div class="row sp"><h2 style="margin:0">${esc(g.name)}</h2>${g.id?`<span class="row"><button class="btn sm" data-act="rensch" data-v="${g.id}">Rename</button><button class="btn sm" data-act="delsch" data-v="${g.id}">Delete</button></span>`:''}</div>
-  <h3 style="margin-top:14px">Teachers</h3><div class="row">${tch.map(u=>`<span class="chip">${esc(u.name)}${g.id?` <button class="lnk" data-act="rmteach" data-v="${u.id}" aria-label="Take ${esc(u.name)} out of the school" style="padding:0 2px">×</button>`:''}</span>`).join('')||'<span class="mut sm">None yet.</span>'}
+  const others=head?D.pool.filter(u=>u.role==='mentor'):mentorsAll().filter(u=>(u.school||'')!==g.id),newStu=head?D.pool.filter(u=>u.role==='student'&&u.requested!=='mentor').length:1;
+  return `<section class="card"><div class="row sp"><h2 style="margin:0">${esc(g.name)}</h2><span class="row">${g.id?`<button class="btn sm pri" data-act="sreport" data-v="${g.id}">School report</button>`:''}${g.id&&!head?`<button class="btn sm" data-act="rensch" data-v="${g.id}">Rename</button><button class="btn sm" data-act="delsch" data-v="${g.id}">Delete</button>`:''}</span></div>
+  <h3 style="margin-top:14px">Teachers</h3><div class="row">${tch.map(u=>`<span class="chip">${esc(u.name)}${u.role==='head'?' · school admin':''}${g.id&&u.id!==me.id&&u.role!=='admin'?` <button class="lnk" data-act="rmteach" data-v="${u.id}" aria-label="Take ${esc(u.name)} out of the school" style="padding:0 2px">×</button>`:''}</span>`).join('')||'<span class="mut sm">None yet.</span>'}
   ${g.id&&others.length?`<select data-chg="addteach" data-v="${g.id}" aria-label="Add a teacher" style="width:auto;min-height:40px"><option value="">+ Add a teacher…</option>${others.map(u=>`<option value="${u.id}">${esc(u.name)}${u.school?' ('+esc(schName(u.school))+')':''}</option>`).join('')}</select>`:''}</div>
-  <h3 style="margin-top:14px">Students</h3><div class="row"><span>${stu.length} student${stu.length===1?'':'s'}</span>${g.id?`<button class="btn sm" data-act="schstu" data-v="${g.id}">Add students to this school</button>`:''}</div>
-  <h3 style="margin-top:14px">Classes</h3><table class="stack"><thead><tr><th>Class</th><th>Teacher</th><th>Code</th><th class="n">Students</th><th></th></tr></thead><tbody>${cls.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(nm(c.teacher))}</td><td>${c.code?`<span class="code">${esc(c.code)}</span>`:''}</td><td class="n">${students().filter(u=>u.classes.includes(c.id)).length}</td><td><button class="btn sm" data-act="clsm" data-v="${c.id}">Manage</button></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No classes yet.</td></tr>'}</tbody></table>
+  <h3 style="margin-top:14px">Students</h3><div class="row"><span>${stu.length} student${stu.length===1?'':'s'}</span>${g.id&&newStu?`<button class="btn sm" data-act="schstu" data-v="${g.id}">Add students to this school</button>`:''}</div>
+  <h3 style="margin-top:14px">Classes</h3><table class="stack"><thead><tr><th>Class</th><th>Teacher</th><th>Code</th><th class="n">Students</th><th></th></tr></thead><tbody>${cls.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(nm(c.teacher))}</td><td>${c.code?`<span class="code">${esc(c.code)}</span>`:''}</td><td class="n">${students().filter(u=>u.classes.includes(c.id)).length}</td><td><span class="row"><button class="btn sm" data-act="creport" data-v="${c.id}">Class report</button><button class="btn sm" data-act="clsm" data-v="${c.id}">Manage</button></span></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No classes yet.</td></tr>'}</tbody></table>
   ${g.id?`<form class="join" data-form="schcls" data-v="${g.id}" style="margin-top:10px"><input name="name" required placeholder="New class name, e.g. JSS1 Gold" aria-label="New class name" style="max-width:240px;text-transform:none;letter-spacing:0"><select name="teacher" required aria-label="Class teacher" style="max-width:220px"><option value="">Class teacher…</option>${(tch.length?tch:mentorsAll()).map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select><button class="btn pri">Create class</button></form>`:''}</section>`};
- return `<div class="wrap"><h1>Schools</h1><p class="mut">Open schools, put teachers and students in them, create classes with a class teacher, and add students to classes. Students can still join a class with its code.</p>
- <form class="card join" data-form="newsch"><input name="name" required placeholder="New school name, e.g. NTIC Kano Boys" aria-label="New school name" style="max-width:none;flex:1;text-transform:none;letter-spacing:0"><button class="btn pri">Add school</button></form>
+ return `<div class="wrap"><div class="row sp"><h1>${head?'My school':'Schools'}</h1>${!head&&D.schools.length?'<button class="btn pri" data-act="sreport" data-v="all">Report: all schools</button>':''}</div>
+ <p class="mut">${head?'Your school: its teachers, students and classes. Add new students and teachers who are not in a school yet, create classes, and print the school and class reports.':'Open schools, put teachers and students in them, create classes with a class teacher, and add students to classes. Students can still join a class with its code.'}</p>
+ ${head?'':`<form class="card join" data-form="newsch"><input name="name" required placeholder="New school name, e.g. NTIC Kano Boys" aria-label="New school name" style="max-width:none;flex:1;text-transform:none;letter-spacing:0"><button class="btn pri">Add school</button></form>`}
  ${groups.map(card).join('')}</div>`};
 function stuPick(list,name){return `<input type="search" data-filter placeholder="Search by name" aria-label="Search students" style="margin:8px 0">
- <div style="max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px">${list.map(u=>`<label class="ck" data-name="${esc((u.name+' '+u.user).toLowerCase())}" style="display:flex;padding:5px 0"><input type="checkbox" name="${name}" value="${u.id}"> ${esc(u.name)} <span class="mut">${esc(u.user)}${u.school?' · '+esc(schName(u.school)):''}${clsNames(u)?' · '+esc(clsNames(u)):''}</span></label>`).join('')||'<span class="mut">No students to show.</span>'}</div>`}
-function schStuModal(sid){const list=students().filter(u=>u.school!==sid).sort((a,b)=>a.name.localeCompare(b.name));
- openModal(`<h2>Add students to ${esc(schName(sid))}</h2><form data-form="schstu" data-v="${sid}">${stuPick(list,'u')}<div class="row sp" style="margin-top:14px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Add selected</button></div></form>`)}
-function clsModal(cid){const c=clsBy(cid);if(!c)return;const adm=me.role==='admin';const mem=students().filter(u=>u.classes.includes(cid)).sort((a,b)=>a.name.localeCompare(b.name));
- const pool=students().filter(u=>!u.classes.includes(cid)).sort((a,b)=>((b.school===c.school)-(a.school===c.school))||a.name.localeCompare(b.name));
- openModal(`<h2>${esc(c.name)}</h2>${adm?'':`<div class="row sp"><span class="mut sm">Join code <span class="code">${esc(c.code||'')}</span> · give this code to students to join.</span><button type="button" class="btn sm" data-act="delcls" data-v="${cid}">Delete class</button></div>`}${!adm?'':`<form data-form="clssave" data-v="${cid}"><div class="two"><div><label class="f" for="c1">Class name</label><input id="c1" name="name" required value="${esc(c.name)}"></div><div><label class="f" for="c2">School</label><select id="c2" name="school"><option value="">No school</option>${D.schools.map(x=>`<option value="${x.id}" ${c.school===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>
- <label class="f" for="c3">Class teacher</label><select id="c3" name="teacher">${mentorsAll().map(u=>`<option value="${u.id}" ${c.teacher===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><div class="row sp" style="margin-top:10px"><button class="btn">Save class</button><span class="mut sm">Join code <span class="code">${esc(c.code||'')}</span> <button type="button" class="btn sm" data-act="delcls" data-v="${cid}">Delete class</button></span></div></form>`}
+ <div style="max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px">${list.map(u=>`<label class="ck" data-name="${esc((u.name+' '+u.user).toLowerCase())}" style="display:flex;padding:5px 0"><input type="checkbox" name="${name}" value="${u.id}"> ${esc(u.name)} <span class="mut">${esc(u.user)}${u.school?' · '+esc(schName(u.school)):(me.role==='head'?' · no school yet':'')}${clsNames(u)?' · '+esc(clsNames(u)):''}</span></label>`).join('')||'<span class="mut">No students to show.</span>'}</div>`}
+function schStuModal(sid){const list=(me.role==='head'?D.pool.filter(u=>u.role==='student'&&u.requested!=='mentor'):students().filter(u=>u.school!==sid)).sort((a,b)=>a.name.localeCompare(b.name));
+ openModal(`<h2>Add students to ${esc(schName(sid))}</h2>${me.role==='head'?'<p class="mut sm">Students who signed up but are not in a school yet.</p>':''}<form data-form="schstu" data-v="${sid}">${stuPick(list,'u')}<div class="row sp" style="margin-top:14px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Add selected</button></div></form>`)}
+function clsModal(cid){const c=clsBy(cid);if(!c)return;const adm=me.role==='admin',mgr=adm||me.role==='head';const mem=students().filter(u=>u.classes.includes(cid)).sort((a,b)=>a.name.localeCompare(b.name));
+ const pool=[...students().filter(u=>!u.classes.includes(cid)),...(me.role==='head'?D.pool.filter(u=>u.role==='student'&&u.requested!=='mentor'):[])].sort((a,b)=>((b.school===c.school)-(a.school===c.school))||a.name.localeCompare(b.name));
+ const code=`Join code <span class="code">${esc(c.code||'')}</span>`,del=`<button type="button" class="btn sm" data-act="delcls" data-v="${cid}">Delete class</button>`;
+ openModal(`<h2>${esc(c.name)}</h2>
+ ${mgr?`<form data-form="clssave" data-v="${cid}"><div class="two"><div><label class="f" for="c1">Class name</label><input id="c1" name="name" required value="${esc(c.name)}"></div>${adm?`<div><label class="f" for="c2">School</label><select id="c2" name="school"><option value="">No school</option>${D.schools.map(x=>`<option value="${x.id}" ${c.school===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`:''}</div>
+ <label class="f" for="c3">Class teacher</label><select id="c3" name="teacher">${mentorsAll().map(u=>`<option value="${u.id}" ${c.teacher===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><div class="row sp" style="margin-top:10px"><button class="btn">Save class</button><span class="mut sm">${code} ${del}</span></div></form>`
+ :`<div class="row sp"><span class="mut sm">${code} · give this code to students to join.</span>${del}</div>`}
  <form data-form="clsrm" data-v="${cid}"><h3 style="margin-top:18px">Students in the class (${mem.length})</h3>${mem.length?stuPick(mem,'u')+'<button class="btn" style="margin-top:8px">Remove selected</button>':'<p class="mut sm">No students yet.</p>'}</form>
- ${!adm?'<div class="row sp" style="margin-top:14px"><span></span><button type="button" class="btn" data-act="close">Done</button></div>':`<form data-form="clsadd" data-v="${cid}"><h3 style="margin-top:18px">Add students</h3><p class="mut sm" style="margin:0">Students of the same school are listed first.</p>${stuPick(pool,'u')}<div class="row sp" style="margin-top:12px"><button type="button" class="btn" data-act="close">Done</button><button class="btn pri">Add selected</button></div></form>`}`)}
+ ${mgr?`<form data-form="clsadd" data-v="${cid}"><h3 style="margin-top:18px">Add students</h3><p class="mut sm" style="margin:0">Students of the same school are listed first.</p>${stuPick(pool,'u')}<div class="row sp" style="margin-top:12px"><button type="button" class="btn" data-act="close">Done</button><button class="btn pri">Add selected</button></div></form>`
+ :'<div class="row sp" style="margin-top:14px"><span></span><button type="button" class="btn" data-act="close">Done</button></div>'}`)}
 function pwModal(){openModal(`<h2>Change your password</h2><form data-form="mypw"><label class="f" for="w1">New password</label><input id="w1" name="p" type="password" minlength="6" required autocomplete="new-password"><label class="f" for="w2">New password again</label><input id="w2" name="p2" type="password" minlength="6" required autocomplete="new-password"><div class="row sp" style="margin-top:16px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Save</button></div></form>`)}
 function logModal(tid){const t=tid?by('tasks',tid):null,prev=t?logsOf(me.id,t.id)[0]:null;
  openModal(`<h2>${t?esc(t.title):'Log self-study'}</h2><form data-form="log" data-v="${t?t.id:''}">
@@ -723,8 +830,9 @@ function render(){const keep={};$$('[data-keep]').forEach(e=>keep[e.dataset.keep
  const ab=$('#actbox');if(ab)loadAct(ab.dataset.u,false);
  if(me&&S.v==='sheet'){const dr=LS.get(dk(S.x),{});if(!dr._start){dr._start=Date.now();LS.set(dk(S.x),dr)}sheetStart=dr._start;count();tick()}
  if(me&&S.v==='edit')keyPreview();
- let ps=$('#pgsz');if(!ps){ps=document.createElement('style');ps.id='pgsz';document.head.appendChild(ps)}ps.textContent=`@page{size:A4 ${S.v==='report'&&S.lay==='booklet'?'landscape':'portrait'};margin:0}`}
-function okView(v,x){if(!me||!ALLOW[me.role].includes(v))return false;if(!x)return !['sheet','result','student','task','book','video','report'].includes(v);
+ let ps=$('#pgsz');if(!ps){ps=document.createElement('style');ps.id='pgsz';document.head.appendChild(ps)}ps.textContent=`@page{size:A4 ${(S.v==='report'||S.v==='allrc')&&S.lay==='booklet'?'landscape':'portrait'};margin:0}`}
+function okView(v,x){if(!me||!ALLOW[me.role].includes(v))return false;if(!x)return !['sheet','result','student','task','book','video','report','creport','sreport','allrc'].includes(v);
+ if(v==='creport'||v==='allrc')return !!clsBy(x);if(v==='sreport')return x==='all'||D.schools.some(s=>s.id===x);
  if(['sheet','task','edit'].includes(v))return !!by('tasks',x);if(v==='result')return !!by('attempts',x);if(v==='student'||v==='report')return x===me.id||!!by('users',x);if(v==='book'||v==='video')return !!by('media',x);return true}
 function go(v,x=null,hist='push'){if(S.v==='book'||S.v==='video')leaveMedia();S.v=v;S.x=x;
  try{if(hist==='push'&&me&&!(history.state&&history.state.v===v&&history.state.x===x))history.pushState({v,x},'');else if(hist!=='none')history.replaceState({v,x},'')}catch(e){}
@@ -758,6 +866,8 @@ const ACT={
  pg:v=>{if(Rd.doc){flushTrack();showPage(Rd.page+(+v))}},
  log:v=>logModal(v),close:closeModal,person:v=>personModal(v),pw:()=>pwModal(),
  report:v=>{S.rf=S.rf||plus(-90);S.rt=S.rt||today();go('report',v)},
+ creport:v=>go('creport',v),sreport:v=>go('sreport',v),allrc:v=>go('allrc',v),back:()=>history.back(),
+ rng:v=>{const t=new Date();S.rt=today();if(v==='30')S.rf=plus(-30);else if(v==='90')S.rf=plus(-90);else if(v==='year'){const y=t.getMonth()>=8?t.getFullYear():t.getFullYear()-1;S.rf=y+'-09-01'}else S.rf='2020-01-01';render()},
  rcprint:()=>{try{window.print()}catch(e){toast('Use your browser’s Print command.')}},
  rensch:v=>{openModal(`<h2>Rename school</h2><form data-form="rensch" data-v="${v}"><input name="name" required value="${esc(schName(v))}" aria-label="School name"><div class="row sp" style="margin-top:14px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Save</button></div></form>`)},
  delsch:v=>confirmBox(`Delete the school “${schName(v)}”? Its teachers, students and classes stay, without a school.`,'Delete school',async()=>{if(await act(()=>rpc('lms_delete_school',{p_id:v}),'School deleted'))refresh()}),
