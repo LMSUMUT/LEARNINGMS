@@ -72,12 +72,15 @@ create table if not exists lms.media (
 -- assignments: exam, video, reading, practice, other
 create table if not exists lms.tasks (
   id          uuid primary key default gen_random_uuid(),
-  type        text not null check (type in ('exam', 'video', 'reading', 'practice', 'other')),
+  type        text not null,
   title       text not null,
   subject     text,
   link        text,
   notes       text,
-  class_id    uuid references lms.classes (id) on delete cascade,
+  class_id    uuid references lms.classes (id) on delete cascade,   -- older single-class assignments
+  class_ids   uuid[] not null default '{}',   -- the classes it goes to
+  all_classes boolean not null default false, -- admin only: every class, also classes created later
+  excluded_class_ids uuid[] not null default '{}',  -- classes whose teacher cancelled it
   student_ids uuid[] not null default '{}',  -- when not empty: only these students, instead of the class
   media_id    uuid references lms.media (id) on delete set null,
   due         date,
@@ -90,6 +93,13 @@ create table if not exists lms.tasks (
   updated_at  timestamptz not null default now()
 );
 create index if not exists lms_tasks_class on lms.tasks (class_id);
+-- for a database made with an earlier version of this file
+alter table lms.tasks add column if not exists class_ids uuid[] not null default '{}';
+alter table lms.tasks add column if not exists all_classes boolean not null default false;
+alter table lms.tasks add column if not exists excluded_class_ids uuid[] not null default '{}';
+alter table lms.tasks drop constraint if exists tasks_type_check;
+alter table lms.tasks add constraint tasks_type_check check (type in ('exam', 'video', 'reading', 'practice', 'other', 'survey'));
+update lms.tasks set class_ids = array[class_id] where class_id is not null and cardinality(class_ids) = 0;
 
 -- exam answers, marked by the server
 create table if not exists lms.attempts (
@@ -205,21 +215,23 @@ language sql stable security definer set search_path = public as $$
   select public.lms_role() is not null and (uid = auth.uid() or public.lms_is_admin() or public.lms_teaches_student(uid))
 $$;
 
--- is this assignment for this student?
-create or replace function public.lms_targets(t_class uuid, t_students uuid[], uid uuid) returns boolean
+-- is this assignment for this student? (chosen students, or a class it goes to that has not cancelled it)
+create or replace function public.lms_targets(t lms.tasks, uid uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select case when cardinality(t_students) > 0 then uid = any (t_students)
-              when t_class is not null then exists (select 1 from lms.class_members m where m.class_id = t_class and m.student_id = uid)
-              else false end
+  select case when cardinality(t.student_ids) > 0 then uid = any (t.student_ids)
+    else exists (select 1 from lms.class_members m where m.student_id = uid
+                 and (t.all_classes or m.class_id = any (t.class_ids) or m.class_id = t.class_id)
+                 and not (m.class_id = any (t.excluded_class_ids))) end
 $$;
 
 -- may the person signed in see this assignment?
 create or replace function public.lms_task_visible(t lms.tasks) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.lms_is_admin() or t.created_by = auth.uid()
-      or (t.class_id is not null and public.lms_teaches_class(t.class_id))
+      or (t.all_classes and exists (select 1 from lms.classes c where c.teacher_id = auth.uid()))
+      or exists (select 1 from unnest(t.class_ids || t.class_id) c where c is not null and public.lms_teaches_class(c))
       or exists (select 1 from unnest(t.student_ids) s where public.lms_teaches_student(s))
-      or public.lms_targets(t.class_id, t.student_ids, auth.uid())
+      or public.lms_targets(t, auth.uid())
 $$;
 
 -- is an answer right? letters and words exactly (ignoring case and spaces), numbers within 0.5%
@@ -239,7 +251,8 @@ language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(
            jsonb_strip_nulls(jsonb_build_object(
              't', e.v ->> 't', 'm', coalesce((e.v ->> 'm')::numeric, 1), 'q', e.v ->> 'q', 'o', e.v -> 'o',
-             'k', case when (e.v ->> 'a') ~ '^[A-E]$' then 'mc' else 'text' end,
+             'min', e.v -> 'min', 'max', e.v -> 'max',
+             'k', case when t.type = 'survey' then 'scale' when (e.v ->> 'a') ~ '^[A-E]$' then 'mc' else 'text' end,
              'a', case when staff or (t.reveal and exists (select 1 from lms.attempts x where x.task_id = t.id and x.user_id = uid))
                        then e.v ->> 'a' end))
            order by e.i), '[]'::jsonb)
@@ -314,7 +327,9 @@ begin
                    or exists (select 1 from lms.class_members m where m.class_id = c.id and m.student_id = me.id)),
     'tasks', (select coalesce(jsonb_agg(jsonb_build_object(
                 'id', t.id, 'type', t.type, 'title', t.title, 'subject', t.subject, 'link', t.link, 'notes', t.notes,
-                'class_id', t.class_id, 'to', to_jsonb(t.student_ids), 'media', t.media_id, 'due', t.due, 'mins', t.mins,
+                'class_ids', to_jsonb(array(select distinct c from unnest(t.class_ids || t.class_id) c where c is not null)),
+                'all', t.all_classes, 'excluded', to_jsonb(t.excluded_class_ids),
+                'to', to_jsonb(t.student_ids), 'media', t.media_id, 'due', t.due, 'mins', t.mins,
                 'opts', t.opts, 'reveal', t.reveal, 'by', t.created_by, 'at', t.created_at,
                 'key', public.lms_key_for(t, me.id, staff)) order by t.due nulls last, t.created_at), '[]'::jsonb)
               from lms.tasks t where t.id = any (tids)),
@@ -431,36 +446,49 @@ end $$;
 create or replace function public.lms_save_task(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare r text := public.lms_role(); tid uuid := nullif(p ->> 'id', '')::uuid; old lms.tasks;
-        cid uuid := nullif(p ->> 'class_id', '')::uuid; sids uuid[]; ty text := p ->> 'type'; lk text := trim(coalesce(p ->> 'link', ''));
+        cids uuid[]; sids uuid[]; allc boolean := coalesce((p ->> 'all_classes')::boolean, false);
+        ty text := p ->> 'type'; lk text := trim(coalesce(p ->> 'link', '')); k jsonb := coalesce(p -> 'key', '[]'::jsonb);
 begin
   if coalesce(r, '') not in ('admin', 'mentor') then raise exception 'Only mentors can set assignments.'; end if;
-  if ty not in ('exam', 'video', 'reading', 'practice', 'other') then raise exception 'Unknown assignment type.'; end if;
+  if ty not in ('exam', 'video', 'reading', 'practice', 'other', 'survey') then raise exception 'Unknown assignment type.'; end if;
   if trim(coalesce(p ->> 'title', '')) = '' then raise exception 'The assignment needs a title.'; end if;
   if lk <> '' and lk !~ '^https://' then raise exception 'The link must start with https://'; end if;
-  sids := array(select x::uuid from jsonb_array_elements_text(coalesce(p -> 'to', '[]'::jsonb)) x);
-  if cid is null and cardinality(sids) = 0 then raise exception 'Choose a class or at least one student.'; end if;
-  if r <> 'admin' and cid is not null and not public.lms_teaches_class(cid) then raise exception 'You can only assign work to your own classes.'; end if;
+  cids := array(select distinct x::uuid from jsonb_array_elements_text(coalesce(p -> 'class_ids', '[]'::jsonb)) x);
+  sids := array(select distinct x::uuid from jsonb_array_elements_text(coalesce(p -> 'to', '[]'::jsonb)) x);
+  if allc and r <> 'admin' then raise exception 'Only the admin can send work to every class.'; end if;
+  if not allc and cardinality(cids) = 0 and cardinality(sids) = 0 then raise exception 'Choose at least one class or student.'; end if;
+  if r <> 'admin' and exists (select 1 from unnest(cids) c where not public.lms_teaches_class(c)) then raise exception 'You can only assign work to your own classes.'; end if;
   if r <> 'admin' and exists (select 1 from unnest(sids) s where not public.lms_teaches_student(s)) then raise exception 'You can only assign work to your own students.'; end if;
-  if ty = 'exam' and jsonb_array_length(coalesce(p -> 'key', '[]'::jsonb)) = 0 then raise exception 'An exam needs an answer key.'; end if;
+  if ty = 'exam' and jsonb_array_length(k) = 0 then raise exception 'An exam needs an answer key.'; end if;
+  if ty = 'survey' and jsonb_array_length(k) = 0 then raise exception 'A survey needs at least one question.'; end if;
+  if ty not in ('exam', 'survey') then k := '[]'::jsonb; end if;
   if tid is not null then
     select * into old from lms.tasks where id = tid;
     if old.id is null then raise exception 'Assignment not found.'; end if;
     if r <> 'admin' and old.created_by <> auth.uid() then raise exception 'You can only change your own assignments.'; end if;
     update lms.tasks set type = ty, title = trim(p ->> 'title'), subject = nullif(trim(coalesce(p ->> 'subject', '')), ''),
-      link = nullif(lk, ''), notes = nullif(trim(coalesce(p ->> 'notes', '')), ''), class_id = cid, student_ids = sids,
-      media_id = nullif(p ->> 'media', '')::uuid, due = nullif(p ->> 'due', '')::date, mins = nullif(p ->> 'mins', '')::int,
-      opts = case when (p ->> 'opts') = '5' then 5 else 4 end, reveal = coalesce((p ->> 'reveal')::boolean, true),
-      key = case when ty = 'exam' then coalesce(p -> 'key', '[]'::jsonb) else '[]'::jsonb end, updated_at = now()
+      link = nullif(lk, ''), notes = nullif(trim(coalesce(p ->> 'notes', '')), ''), class_id = null, class_ids = cids, all_classes = allc,
+      student_ids = sids, media_id = nullif(p ->> 'media', '')::uuid, due = nullif(p ->> 'due', '')::date, mins = nullif(p ->> 'mins', '')::int,
+      opts = case when (p ->> 'opts') = '5' then 5 else 4 end, reveal = coalesce((p ->> 'reveal')::boolean, true), key = k, updated_at = now()
     where id = tid;
   else
-    insert into lms.tasks (type, title, subject, link, notes, class_id, student_ids, media_id, due, mins, opts, reveal, key, created_by)
+    insert into lms.tasks (type, title, subject, link, notes, class_ids, all_classes, student_ids, media_id, due, mins, opts, reveal, key, created_by)
     values (ty, trim(p ->> 'title'), nullif(trim(coalesce(p ->> 'subject', '')), ''), nullif(lk, ''), nullif(trim(coalesce(p ->> 'notes', '')), ''),
-            cid, sids, nullif(p ->> 'media', '')::uuid, nullif(p ->> 'due', '')::date, nullif(p ->> 'mins', '')::int,
-            case when (p ->> 'opts') = '5' then 5 else 4 end, coalesce((p ->> 'reveal')::boolean, true),
-            case when ty = 'exam' then coalesce(p -> 'key', '[]'::jsonb) else '[]'::jsonb end, auth.uid())
+            cids, allc, sids, nullif(p ->> 'media', '')::uuid, nullif(p ->> 'due', '')::date, nullif(p ->> 'mins', '')::int,
+            case when (p ->> 'opts') = '5' then 5 else 4 end, coalesce((p ->> 'reveal')::boolean, true), k, auth.uid())
     returning id into tid;
   end if;
   return tid;
+end $$;
+
+-- a class teacher (or the admin) cancels an assignment for one class, or brings it back
+create or replace function public.lms_cancel_for_class(p_task uuid, p_class uuid, p_cancel boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not (public.lms_is_admin() or public.lms_teaches_class(p_class)) then raise exception 'This is not your class.'; end if;
+  update lms.tasks set excluded_class_ids = case when p_cancel then array(select distinct x from unnest(excluded_class_ids || p_class) x)
+                                                 else array_remove(excluded_class_ids, p_class) end
+  where id = p_task;
 end $$;
 
 create or replace function public.lms_delete_task(p_id uuid) returns void
@@ -538,8 +566,19 @@ declare t lms.tasks; e record; a text; good boolean; m numeric; ok jsonb := '[]'
 begin
   if public.lms_role() is null then raise exception 'Not signed in.'; end if;
   select * into t from lms.tasks where id = p_task;
-  if t.id is null or t.type <> 'exam' then raise exception 'Exam not found.'; end if;
-  if not public.lms_targets(t.class_id, t.student_ids, auth.uid()) then raise exception 'This exam is not assigned to you.'; end if;
+  if t.id is null or t.type not in ('exam', 'survey') then raise exception 'Exam not found.'; end if;
+  if not public.lms_targets(t, auth.uid()) then raise exception 'This is not assigned to you.'; end if;
+  if t.type = 'survey' then   -- no marking: check each rating is in its range and store the answers
+    for e in select v, (i - 1)::int as n from jsonb_array_elements(t.key) with ordinality q(v, i) loop
+      a := coalesce(p_ans ->> e.n, '');
+      if a <> '' and (a !~ '^[0-9]+$' or a::int < coalesce((e.v ->> 'min')::int, 1) or a::int > coalesce((e.v ->> 'max')::int, 10)) then
+        raise exception 'Answer % is out of range.', e.n + 1;
+      end if;
+    end loop;
+    insert into lms.attempts (task_id, user_id, ans, ok, got, tot, secs)
+    values (t.id, auth.uid(), coalesce(p_ans, '[]'::jsonb), '[]'::jsonb, 0, 0, least(greatest(coalesce(p_secs, 0), 0), 86400)) returning * into x;
+    return jsonb_build_object('id', x.id, 'task', x.task_id, 'user', x.user_id, 'ans', x.ans, 'ok', x.ok, 'got', 0, 'tot', 0, 'secs', x.secs, 'at', x.at);
+  end if;
   for e in select v, (i - 1)::int as n from jsonb_array_elements(t.key) with ordinality q(v, i) loop
     a := coalesce(p_ans ->> e.n, '');
     good := public.lms_right(e.v ->> 'a', a);
@@ -560,8 +599,8 @@ begin
   if public.lms_role() is null then raise exception 'Not signed in.'; end if;
   if tid is not null then
     select * into t from lms.tasks where id = tid;
-    if t.id is null or not public.lms_targets(t.class_id, t.student_ids, auth.uid()) then raise exception 'This assignment is not yours.'; end if;
-    ty := case when t.type = 'exam' then 'other' else t.type end;
+    if t.id is null or not public.lms_targets(t, auth.uid()) then raise exception 'This assignment is not yours.'; end if;
+    ty := case when t.type in ('exam', 'survey') then 'other' else t.type end;
   end if;
   if ty not in ('video', 'reading', 'practice', 'other') then ty := 'other'; end if;
   insert into lms.logs (user_id, task_id, type, title, mins, pages, status, rating, note)

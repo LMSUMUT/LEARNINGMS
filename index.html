@@ -142,6 +142,10 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:13px;color
 .bars14{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;height:64px;align-items:end;margin:6px 0 2px}.bars14 i{display:block;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px;margin:8px 0 12px}.kv div{background:var(--panel2);border-radius:10px;padding:8px 10px}.kv b{display:block;font:600 20px Lexend,sans-serif;font-variant-numeric:tabular-nums}.kv span{font-size:13px;color:var(--mut)}
 .join{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.join input{max-width:210px;text-transform:uppercase;letter-spacing:.1em}
+.t-survey{color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.scale{display:flex;flex-wrap:wrap;gap:6px}.clsl{display:flex;flex-wrap:wrap;gap:8px 20px;margin:8px 0}.scale .bub span{width:42px;height:42px}
+#tf:not(:has(input[name=type][value=survey]:checked)) .svonly{display:none}.svonly{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+#tf:has(input[name=all]:checked) #clsbox{opacity:.4;pointer-events:none}fieldset.who{border:0;padding:0;margin:0}
 .code{font:700 18px Lexend,sans-serif;letter-spacing:.12em;background:var(--panel2);padding:2px 10px;border-radius:8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -157,6 +161,7 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:13px;color
 <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
 <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-survey" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-8M10 20V5M15 20v-6M20 20V9"/></g></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g></symbol>
 </svg>
 <header id="top"><div class="bar1"><span class="brand"><svg viewBox="0 0 48 48"><use href="#logo"/></svg><span><b>UMUTCAN</b><small>Self-Study LMS</small></span></span></div></header>
@@ -185,8 +190,8 @@ const ago=ts=>{if(!ts)return 'never';const d=Math.floor((Date.now()-ts)/DAY);ret
 const hm=m=>{m=Math.round(m||0);return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60+' min':'')};
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const ic=(n,c='')=>`<svg class="ic ${c}" aria-hidden="true"><use href="#${n}"/></svg>`;
-const TYPE={exam:'Exam',video:'Video',reading:'Reading',practice:'Practice',other:'Other'};
-const OPEN={exam:'Open exam paper',video:'Watch video',reading:'Open book',practice:'Open worksheet',other:'Open link'};
+const TYPE={exam:'Exam',survey:'Survey',video:'Video',reading:'Reading',practice:'Practice',other:'Other'};
+const OPEN={exam:'Open exam paper',survey:'Open link',video:'Watch video',reading:'Open book',practice:'Open worksheet',other:'Open link'};
 const LOGV={video:'Mark as watched',reading:'Log reading',practice:'Log practice',other:'Log progress'};
 const PILL={done:'good',doing:'mid',late:'bad',todo:'neu'};
 const ROLE={student:'Student',mentor:'Mentor',admin:'Admin'};
@@ -232,7 +237,8 @@ const clsBy=id=>D.classes.find(c=>c.id===id);
 const clsNames=u=>(u.classes||[]).map(id=>clsBy(id)?.name).filter(Boolean).join(', ');
 const mentorOf=u=>{const c=clsBy((u.classes||[])[0]);return c?c.teacher:null};
 const myClasses=()=>me.role==='admin'?D.classes:D.classes.filter(c=>c.teacher===me.id);
-const targets=(t,u)=>t.to&&t.to.length?t.to.includes(u.id):!!(t.class_id&&(u.classes||[]).includes(t.class_id));
+const targets=(t,u)=>t.to&&t.to.length?t.to.includes(u.id):(u.classes||[]).some(c=>(t.all||(t.class_ids||[]).includes(c))&&!(t.excluded||[]).includes(c));
+const who=t=>t.to&&t.to.length?t.to.length+' selected students':t.all?'All classes':((t.class_ids||[]).map(id=>clsBy(id)?.name).filter(Boolean).join(', ')||'Other classes');
 const tasksFor=u=>D.tasks.filter(t=>targets(t,u));
 const assignees=t=>students().filter(u=>targets(t,u));
 const atts=(u,t)=>D.attempts.filter(a=>a.user===u&&(!t||a.task===t)).sort((a,b)=>a.at-b.at);
@@ -248,10 +254,10 @@ function grade(t,att){const ans=(att&&att.ans)||[],oks=att&&Array.isArray(att.ok
  (t.key||[]).forEach((k,i)=>{const m=+k.m||1,a=ans[i],blank=a==null||String(a).trim()==='',ok=!blank&&(oks?!!oks[i]:(k.a!=null&&right(k,a))),tp=k.t||'General';
   r.tot+=m;if(ok){r.got+=m;r.c++}else if(blank)r.b++;else r.w++;r.topics[tp]=r.topics[tp]||[0,0];r.topics[tp][0]+=ok?m:0;r.topics[tp][1]+=m;r.q.push({ok,blank,a,k})});
  r.pct=r.tot?Math.round(100*r.got/r.tot):0;return r}
-function latest(u){const m={};atts(u).forEach(a=>m[a.task]=a);return Object.values(m)}
+function latest(u,type='exam'){const m={};atts(u).forEach(a=>{const t=by('tasks',a.task);if(t&&t.type===type)m[a.task]=a});return Object.values(m)}
 function mastery(u){const t={};latest(u).forEach(a=>{const task=by('tasks',a.task);if(!task)return;const g=grade(task,a);for(const[k,[x,n]]of Object.entries(g.topics)){t[k]=t[k]||[0,0];t[k][0]+=x;t[k][1]+=n}});
  return Object.entries(t).map(([name,[x,n]])=>({name,x,n,p:Math.round(100*x/n)})).sort((a,b)=>a.p-b.p||a.name.localeCompare(b.name))}
-function status(t,u){if(t.type==='exam'){const a=lastAtt(u,t.id);if(a){const g=grade(t,a);return{k:'done',txt:'Done · '+g.pct+'%',a,g}}}
+function status(t,u){if(t.type==='survey'){const a=lastAtt(u,t.id);if(a)return{k:'done',txt:'Answered',a}}else if(t.type==='exam'){const a=lastAtt(u,t.id);if(a){const g=grade(t,a);return{k:'done',txt:'Done · '+g.pct+'%',a,g}}}
  else{const ls=logsOf(u,t.id),l=ls[0];if(l){const tot={mins:ls.reduce((s,x)=>s+(+x.mins||0),0),pages:ls.reduce((s,x)=>s+(+x.pages||0),0)};return{k:l.status==='done'?'done':'doing',txt:l.status==='done'?(t.type==='video'?'Watched':'Done'):'In progress',l,tot}}}
  if(t.type!=='exam'&&t.media){const tr=D.track.filter(r=>r.user===u&&r.media===t.media);if(tr.length){const sec=tr.reduce((s,r)=>s+r.secs,0);return{k:'doing',txt:'Opened · '+hm(sec/60),tot:{mins:sec/60,pages:0},l:null}}}
  return t.due&&t.due<today()?{k:'late',txt:'Overdue'}:{k:'todo',txt:'To do'}}
@@ -307,17 +313,19 @@ const SAMPLES=[
    ['D','Jumping events','Which of the following is not a jumping event?',['Long jump','Triple jump','High jump','Shot put jump','Pole vault']],
    ['D','Throwing events','Throwing events includes the following except',['Javelin','Discus','Shotput','High jump','Hammer throw']],
    ['A','Field and track events','Field events are grouped into ____ categories.',['2','3','4','5','6']]]},
+ {title:'Self-assessment: How do you rate yourself?',type:'survey',subject:'Survey',mins:5,opts:4,notes:'Rate yourself from 1 (very weak) to 10 (excellent) in each subject. There are no right or wrong answers.',
+  key:['Mathematics','English','Science','Physics','Chemistry','Biology'].map(x=>({q:'How would you rate yourself in '+x+'?',t:x,m:1,min:1,max:10}))},
  {title:'Probability Exam (Grade 10)',subject:'Mathematics',mins:15,opts:5,notes:'5 questions on probability. Work on paper, then choose the best answer. 1 mark each.',
   qs:[['B','Single events','A fair six-sided die is rolled once. What is the probability of getting a number greater than 4?',['1/6','1/3','1/2','2/3','5/6']],
    ['D','Complementary events','The probability that it rains tomorrow is 0.35. What is the probability that it does not rain tomorrow?',['0.35','0.50','0.55','0.65','1.35']],
    ['C','Combined events','Two fair coins are tossed. What is the probability of getting exactly one head?',['1/4','1/3','1/2','3/4','1']],
    ['A','Combined events','A bag contains 3 red balls and 5 blue balls. Two balls are taken at random without replacement. What is the probability that both balls are red?',['3/28','9/64','3/8','3/32','1/4']],
    ['E','Expected frequency','A biased spinner lands on red with probability 0.2. It is spun 150 times. How many times would you expect it to land on red?',['15','20','25','75','30']]]}];
-async function addSamples(){let cl=myClasses()[0];
+async function addSamples(){let cl=myClasses()[0];const adm=me.role==='admin';
  try{if(!cl){const r=await rpc('lms_create_class',{p_name:'Sample class'});await load();cl=D.classes.find(c=>c.id===r.id)||{id:r.id,name:r.name}}
   let n=0;for(const q of SAMPLES){if(D.tasks.some(t=>t.title===q.title||(q.aka||[]).includes(t.title)))continue;
-   await rpc('lms_save_task',{p:{type:'exam',title:q.title,subject:q.subject,due:plus(7),link:'',class_id:cl.id,to:[],media:'',mins:String(q.mins),notes:q.notes,opts:String(q.opts),reveal:true,key:q.qs.map(([a,t,qq,o])=>({a,t,m:1,q:qq,o}))}});n++}
-  toast(n?`${n} sample quiz${n>1?'zes':''} added to ${cl.name}`:'The sample quizzes are already there');await refresh()}catch(e){toast(msg(e))}}
+   await rpc('lms_save_task',{p:{type:q.type||'exam',title:q.title,subject:q.subject,due:plus(7),link:'',class_ids:adm?[]:myClasses().map(c=>c.id),all_classes:adm,to:[],media:'',mins:String(q.mins),notes:q.notes,opts:String(q.opts),reveal:true,key:q.key||q.qs.map(([a,t,qq,o])=>({a,t,m:1,q:qq,o}))}});n++}
+  toast(n?`${n} sample${n>1?'s':''} added to ${adm?'all classes':'your classes'}`:'The samples are already there');await refresh()}catch(e){toast(msg(e))}}
 
 /* ===== Small UI pieces ===== */
 const stat=(v,l)=>`<div class="card stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
@@ -365,10 +373,11 @@ function sheetPic(){const rows=[[1,'B'],[2,'D'],[3,'A'],[4,'C'],[5,'B']];
 /* ===== Student views ===== */
 const V={};
 function taskCard(t,s){const L=url(t.link),m=t.media?by('media',t.media):null;let a='';
- if(me.role==='student'){if(t.type==='exam')a=s.k==='done'?`<button class="btn sm" data-act="result" data-v="${s.a.id}">View result</button><button class="btn sm" data-act="sheet" data-v="${t.id}">Re-attempt</button>`:`<button class="btn sm pri" data-act="sheet" data-v="${t.id}">Start exam</button>`;
+ if(me.role==='student'){if(t.type==='survey')a=s.k==='done'?`<button class="btn sm" data-act="result" data-v="${s.a.id}">My answers</button><button class="btn sm" data-act="sheet" data-v="${t.id}">Answer again</button>`:`<button class="btn sm pri" data-act="sheet" data-v="${t.id}">Answer survey</button>`;
+  else if(t.type==='exam')a=s.k==='done'?`<button class="btn sm" data-act="result" data-v="${s.a.id}">View result</button><button class="btn sm" data-act="sheet" data-v="${t.id}">Re-attempt</button>`:`<button class="btn sm pri" data-act="sheet" data-v="${t.id}">Start exam</button>`;
   else a=`<button class="btn sm ${s.k==='done'?'':'pri'}" data-act="log" data-v="${t.id}">${s.k==='done'?'Add another session':LOGV[t.type]}</button>`}
  return `<article class="task"><span class="tico t-${t.type}">${ic('i-'+t.type)}</span><div class="tb"><div class="row sp"><span class="mut sm">${TYPE[t.type]}${t.subject?' · '+esc(t.subject):''}</span><span class="pill ${PILL[s.k]}">${esc(s.txt)}</span></div>
- <h3>${esc(t.title)}</h3><p class="mut sm" style="margin:0">${ic('i-clock','s')} Due ${fd(t.due)}${t.mins?' · about '+esc(t.mins)+' min':''}${t.type==='exam'?' · '+(t.key||[]).length+' questions':''}${s.tot&&s.tot.mins?' · you logged '+hm(s.tot.mins):''}${s.tot&&s.tot.pages?', '+s.tot.pages+' pages':''}</p>
+ <h3>${esc(t.title)}</h3><p class="mut sm" style="margin:0">${ic('i-clock','s')} Due ${fd(t.due)}${t.mins?' · about '+esc(t.mins)+' min':''}${t.type==='exam'||t.type==='survey'?' · '+(t.key||[]).length+' questions':''}${s.tot&&s.tot.mins?' · you logged '+hm(s.tot.mins):''}${s.tot&&s.tot.pages?', '+s.tot.pages+' pages':''}</p>
  ${t.notes?`<p class="sm" style="margin:6px 0 0">${esc(t.notes)}</p>`:''}<div class="row">${m?`<button class="btn sm" data-act="media" data-v="${m.id}">${ic(mIcon(m.kind),'s')} ${m.kind==='book'?'Read':'Watch'} in ${esc(BRAND.name)}</button>`:''}${L?extA(L,OPEN[t.type],'btn sm',t.id):''}${a}</div></div></article>`}
 function joinHTML(){return `<section class="card"><h2>Join your mentor’s class</h2><p class="sm">Type the class code your mentor gave you. Assignments for that class then appear here.</p>
  <form data-form="join" class="join"><input name="code" required placeholder="Class code" aria-label="Class code" autocomplete="off"><button class="btn pri">Join class</button></form>
@@ -390,17 +399,22 @@ V.tasks=()=>{const all=tasksFor(me).map(t=>({t,s:status(t,me.id)})).sort((a,b)=>
  return `<div class="wrap narrow"><h1>Assignments</h1><div class="row" style="margin-bottom:14px">${[['todo','To do'],['done','Done'],['all','All']].map(([k,l])=>`<button class="chip" aria-pressed="${S.f===k}" data-act="f" data-v="${k}">${l} (${all.filter(F[k]).length})</button>`).join('')}</div>
  <section class="card">${list.map(x=>taskCard(x.t,x.s)).join('')||`<p class="mut">${me.classes.length?'Nothing here.':'Join your mentor’s class on the Home page to receive assignments.'}</p>`}</section></div>`};
 
-V.sheet=()=>{const t=by('tasks',S.x);if(!t||t.type!=='exam')return notFound();const dr=LS.get(dk(t.id),{}),L=url(t.link),hasQ=(t.key||[]).some(k=>k.q);
- const rows=(t.key||[]).map((k,i)=>{const v=dr[i]??'',q=i+1,mc=isMC(k),n=k.o&&k.o.length?k.o.length:(+t.opts===5?5:4),ls=[...'ABCDE'].slice(0,Math.min(5,Math.max(2,n)));
+V.sheet=()=>{const t=by('tasks',S.x);if(!t||(t.type!=='exam'&&t.type!=='survey'))return notFound();const sv=t.type==='survey';const dr=LS.get(dk(t.id),{}),L=url(t.link),hasQ=(t.key||[]).some(k=>k.q);
+ const rows=(t.key||[]).map((k,i)=>{const v=dr[i]??'',q=i+1;
+  if(sv){const mn=+k.min||1,mx=+k.max||10,vals=[];for(let x=mn;x<=mx;x++)vals.push(String(x));
+   return `<div class="qc"><p><b class="qn">${q}.</b>${esc(k.q||k.t||'')}</p><div class="scale" role="radiogroup" aria-label="Question ${q}">${vals.map(x=>`<label class="bub"><input type="radio" name="q${i}" value="${x}" ${String(v)===x?'checked':''} aria-label="${x}"><span>${x}</span></label>`).join('')}</div><p class="mut sm" style="margin:6px 0 0">${mn} = lowest · ${mx} = highest</p></div>`}
+  const mc=isMC(k),n=k.o&&k.o.length?k.o.length:(+t.opts===5?5:4),ls=[...'ABCDE'].slice(0,Math.min(5,Math.max(2,n)));
   if(hasQ)return `<div class="qc"><p><b class="qn">${q}.</b>${esc(k.q||'')}</p>${mc?`<div class="opts" role="radiogroup" aria-label="Question ${q}">${ls.map((c,j)=>`<label class="opt"><span class="bub"><input type="radio" name="q${i}" value="${c}" ${String(v)===c?'checked':''}><span>${c}</span></span><span>${esc(k.o&&k.o[j]||'')}</span></label>`).join('')}</div>`:`<input class="ans" name="q${i}" value="${esc(v)}" placeholder="Type your answer" aria-label="Question ${q} answer" autocomplete="off">`}</div>`;
   const inner=mc?ls.map(c=>`<label class="bub"><input type="radio" name="q${i}" value="${c}" ${String(v)===c?'checked':''} aria-label="Question ${q}, option ${c}"><span>${c}</span></label>`).join(''):`<input class="ans" name="q${i}" value="${esc(v)}" placeholder="Type your answer" aria-label="Question ${q} answer" autocomplete="off">`;
   return `<div class="qrow"><span class="qn">${q}</span>${inner}</div>`}).join('');
  return `<div class="wrap"><button class="btn sm" data-act="tab" data-v="tasks">← Assignments</button>
- <div class="sheethead card"><div><span class="mut sm">${hasQ?'Online exam':'Answer sheet'} · ${esc(t.subject||'')}</span><h1 style="margin:4px 0">${esc(t.title)}</h1>${t.notes?`<p class="sm" style="margin:0">${esc(t.notes)}</p>`:''}</div>
- <div class="shs"><div><span class="mut sm">${t.mins?'Time left':'Time'}</span><b id="timer">--:--</b></div><div><span class="mut sm">Answered</span><b id="cnt">0/${t.key.length}</b></div>${L?extA(L,'Open exam paper','btn pri',t.id):''}</div></div>
- <form data-form="sheet" class="card"><div class="${hasQ?'qlist':'sheetgrid'}">${rows}</div><div class="row sp" style="margin-top:18px"><span class="mut sm">Your answers are kept on this device until you submit. The server marks them.</span><button class="btn pri">Submit answers</button></div></form></div>`};
+ <div class="sheethead card"><div><span class="mut sm">${sv?'Survey':hasQ?'Online exam':'Answer sheet'} · ${esc(t.subject||'')}</span><h1 style="margin:4px 0">${esc(t.title)}</h1>${t.notes?`<p class="sm" style="margin:0">${esc(t.notes)}</p>`:''}</div>
+ <div class="shs">${sv?'':`<div><span class="mut sm">${t.mins?'Time left':'Time'}</span><b id="timer">--:--</b></div>`}<div><span class="mut sm">Answered</span><b id="cnt">0/${t.key.length}</b></div>${L?extA(L,'Open exam paper','btn pri',t.id):''}</div></div>
+ <form data-form="sheet" class="card"><div class="${hasQ||sv?'qlist':'sheetgrid'}">${rows}</div><div class="row sp" style="margin-top:18px"><span class="mut sm">${sv?'There are no right or wrong answers.':'Your answers are kept on this device until you submit. The server marks them.'}</span><button class="btn pri">${sv?'Send answers':'Submit answers'}</button></div></form></div>`};
 
 V.result=()=>{const a=by('attempts',S.x);if(!a)return notFound();const t=by('tasks',a.task);if(!t)return notFound();
+ if(t.type==='survey'){const bk=isStaff()?`<button class="btn sm" data-act="student" data-v="${a.user}">← ${esc(nm(a.user))}</button>`:`<button class="btn sm" data-act="tab" data-v="tasks">← Assignments</button>`;
+  return `<div class="wrap narrow">${bk}<section class="card" style="margin-top:12px"><span class="mut sm">${isStaff()?esc(nm(a.user))+' · ':''}Survey · ${ft(a.at)}</span><h1 style="margin-top:4px">${esc(t.title)}</h1><p>${isStaff()?'The answers given:':'Thank you. Your answers are saved, and your mentor will see them.'}</p>${svRows(t,[a])}</section></div>`}
  const g=grade(t,a),lv=level(g.pct),show=(t.key||[]).some(k=>k.a!=null);
  const tp=Object.entries(g.topics).map(([n,[x,m]])=>({n,x,m,p:Math.round(100*x/m)})).sort((p,q)=>p.p-q.p),miss=tp.filter(x=>x.p<50);
  const back=isStaff()?`<button class="btn sm" data-act="student" data-v="${a.user}">← ${esc(nm(a.user))}</button>`:`<button class="btn sm" data-act="tab" data-v="tasks">← Assignments</button>`;
@@ -411,16 +425,19 @@ V.result=()=>{const a=by('attempts',S.x);if(!a)return notFound();const t=by('tas
  <section class="card"><h2>Question review</h2>${show?'':'<p class="mut sm">Your teacher has not released the correct answers for this exam.</p>'}
  <table class="stack"><thead><tr><th>Q</th><th>Answer given</th>${show?'<th>Correct answer</th>':''}<th>Topic</th><th class="n">Marks</th><th>Result</th></tr></thead><tbody>${g.q.map((q,i)=>`<tr><td>${i+1}${q.k.q?`<small class="mut">${esc(q.k.q)}</small>`:''}</td><td>${q.blank?'<span class="mut">blank</span>':optTxt(q.k,q.a)}</td>${show?`<td><b>${q.k.a!=null?optTxt(q.k,q.k.a):''}</b></td>`:''}<td>${esc(q.k.t)}</td><td class="n">${q.ok?q.k.m:0}/${q.k.m}</td><td>${q.ok?`<span class="pill good">${ic('i-check','s')} Correct</span>`:q.blank?'<span class="pill neu">Blank</span>':`<span class="pill bad">${ic('i-x','s')} Wrong</span>`}</td></tr>`).join('')}</tbody></table></section></div>`};
 
+function svRows(t,list,agg=list.length>1){return (t.key||[]).map((k,i)=>{const mn=+k.min||1,mx=+k.max||10,vals=list.map(a=>+((a.ans||[])[i])).filter(v=>!isNaN(v)&&v>=mn&&v<=mx),av=vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null,p=av==null?0:Math.round(100*(av-mn)/(mx-mn||1));
+ return `<div class="trow"><span>${esc(k.t||k.q)}</span><div class="meter"><i style="width:${p}%;background:var(--acc)"></i></div><b>${av==null?'—':(agg?av.toFixed(1):av)}</b><span class="mut sm">${agg?'average of '+vals.length:'out of '+mx}</span><span></span></div>`}).join('')}
 function logTable(u){const ls=logsOf(u).slice(0,12);if(!ls.length)return '<p class="mut">No activity logged yet.</p>';
  return `<table class="stack"><thead><tr><th>Date</th><th>Activity</th><th class="n">Time</th></tr></thead><tbody>${ls.map(l=>{const t=l.task?by('tasks',l.task):null,meta=[t?'Assignment':'Self-study',l.status==='done'?'finished':'in progress',l.pages?l.pages+' pages':'',l.rating?'understanding '+l.rating+'/5':''].filter(Boolean).join(' · ');
  return `<tr><td class="nw">${ft(l.at)}</td><td><span style="display:flex;gap:6px;align-items:flex-start">${ic('i-'+(TYPE[l.type]?l.type:'other'))}<span>${esc(t?t.title:l.title||TYPE[l.type])}<small class="mut">${esc(meta)}</small>${l.note?`<small><i>“${esc(l.note)}”</i></small>`:''}</span></span></td><td class="n">${hm(l.mins)}</td></tr>`}).join('')}</tbody></table>`}
 function progressHTML(u,staff){const ms=mastery(u.id),st=u.studied||{};
- const ex=atts(u.id).map(a=>{const t=by('tasks',a.task);return t?{a,t,g:grade(t,a)}:null}).filter(Boolean);TREND=ex.map(x=>({p:x.g.pct,l:ft(x.a.at),n:x.t.title}));
+ const ex=atts(u.id).map(a=>{const t=by('tasks',a.task);return t&&t.type==='exam'?{a,t,g:grade(t,a)}:null}).filter(Boolean),svs=latest(u.id,'survey').map(a=>({a,t:by('tasks',a.task)}));TREND=ex.map(x=>({p:x.g.pct,l:ft(x.a.at),n:x.t.title}));
  return `<section class="card"><h2>Topic mastery</h2>${ms.length?'<p class="mut sm">From the latest attempt of each exam. Strong 80%+, Developing 50–79%, Missing below 50%.</p>'+ms.map(m=>{const r=url(D.res[m.name]);
   const extra=(r?extA(r,'Resource','sm'):'')+(m.p<80?(staff?(st[m.name]?`<span class="mut">Studied ${fd(st[m.name])}</span>`:''):`<label class="ck"><input type="checkbox" data-act="studied" data-v="${esc(m.name)}" ${st[m.name]?'checked':''}> I studied this${st[m.name]?' ('+fd(st[m.name])+')':''}</label>`):'');
   return trow(m.name,m.p,extra)}).join(''):'<p class="mut">No exam results yet.</p>'}</section>
  <section class="card"><h2>Exam results</h2>${ex.length>1?'<div class="fig"><svg id="trend" role="img" aria-label="Exam score trend"></svg></div>':''}
  <table class="stack"><thead><tr><th>Exam</th><th>Date</th><th class="n">Marks</th><th class="n">Score</th><th></th></tr></thead><tbody>${ex.slice().reverse().map(x=>`<tr><td>${esc(x.t.title)}</td><td class="nw">${ft(x.a.at)}</td><td class="n">${x.g.got}/${x.g.tot}</td><td class="n"><b>${x.g.pct}%</b></td><td><button class="btn sm" data-act="result" data-v="${x.a.id}">Details</button></td></tr>`).join('')||'<tr><td colspan="5" class="mut">No attempts yet.</td></tr>'}</tbody></table></section>
+ ${svs.length?`<section class="card"><h2>Surveys</h2>${svs.map(({a,t})=>`<p style="margin:0"><button class="lnk" data-act="result" data-v="${a.id}">${esc(t.title)}</button> <span class="mut sm">${ft(a.at)}</span></p><p class="sm">${(t.key||[]).map((k,i)=>`${esc(k.t||k.q)}: <b>${esc((a.ans||[])[i]??'—')}</b>`).join(' · ')}</p>`).join('')}</section>`:''}
  <section class="card"><h2>Reading, watching and links opened</h2><div id="actbox" data-u="${u.id}"><p class="mut">Loading…</p></div></section>
  <section class="card"><div class="row sp"><h2>Study log</h2>${staff?'':'<button class="btn sm pri" data-act="log" data-v="">Log self-study</button>'}</div>${logTable(u.id)}</section>`}
 V.progress=()=>`<div class="wrap"><h1>My progress</h1>${progressHTML(me,false)}</div>`;
@@ -502,31 +519,41 @@ V.student=()=>{const u=by('users',S.x);if(!u||u.role!=='student')return notFound
  <section class="card"><h2>Account</h2><p class="sm">If ${esc(u.name.split(' ')[0])} forgets the password, set a new one and give it in person.</p><button class="btn sm" data-act="person" data-v="${u.id}">Set a new password</button></section>
  <section class="card"><h2>Notes sent</h2>${ns.map(n=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><p style="margin:0 0 4px">${esc(n.text)}</p><p class="mut sm" style="margin:0">${esc(nm(n.by))} · ${ft(n.at)} · ${n.read?'Read':'Not read yet'}</p></div>`).join('')||'<p class="mut">No notes yet.</p>'}</section></div></div></div>`};
 V.assign=()=>{let ts=[...D.tasks].sort((a,b)=>(b.due||'')>(a.due||'')?1:-1);if(S.tf!=='all')ts=ts.filter(t=>t.type===S.tf);
- return `<div class="wrap"><div class="row sp"><h1>Assignments</h1><span class="row">${me.role==='admin'?'<button class="btn" data-act="samples">Add sample quizzes</button>':''}<button class="btn pri" data-act="edit" data-v="">New assignment</button></span></div>
+ return `<div class="wrap"><div class="row sp"><h1>Assignments</h1><span class="row">${me.role==='admin'?'<button class="btn" data-act="samples">Add sample quizzes and surveys</button>':''}<button class="btn pri" data-act="edit" data-v="">New assignment</button></span></div>
  <div class="row" style="margin-bottom:12px">${['all',...Object.keys(TYPE)].map(k=>`<button class="chip" aria-pressed="${S.tf===k}" data-act="tf" data-v="${k}">${k==='all'?'All':TYPE[k]}</button>`).join('')}</div>
  <section class="card"><table class="stack"><thead><tr><th>Assignment</th><th>Assigned to</th><th>Due</th><th>Completed</th><th class="n">Avg score</th><th></th></tr></thead><tbody>${ts.map(t=>{const as=assignees(t),dn=as.filter(u=>status(t,u.id).k==='done');
  const sc=t.type==='exam'?dn.map(u=>grade(t,lastAtt(u.id,t.id)).pct):[],p=as.length?Math.round(100*dn.length/as.length):0;
- return `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap">${ic('i-'+t.type)}<button class="lnk" data-act="task" data-v="${t.id}">${esc(t.title)}</button></span><small class="mut">${TYPE[t.type]}${t.subject?' · '+esc(t.subject):''} · by ${esc(nm(t.by))}</small></td><td>${t.to&&t.to.length?t.to.length+' selected students':esc(clsBy(t.class_id)?.name||'—')}</td><td class="nw ${t.due&&t.due<today()?'badt':''}">${fd(t.due)}</td>
+ return `<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap">${ic('i-'+t.type)}<button class="lnk" data-act="task" data-v="${t.id}">${esc(t.title)}</button></span><small class="mut">${TYPE[t.type]}${t.subject?' · '+esc(t.subject):''} · by ${esc(nm(t.by))}</small></td><td>${esc(who(t))}${(t.excluded||[]).length?` <span class="pill mid">cancelled in ${t.excluded.length}</span>`:''}</td><td class="nw ${t.due&&t.due<today()?'badt':''}">${fd(t.due)}</td>
  <td><span class="row nw"><span class="meter w"><i style="width:${p}%;background:var(--acc)"></i></span><span class="sm">${dn.length}/${as.length}</span></span></td><td class="n">${sc.length?Math.round(sc.reduce((a,b)=>a+b,0)/sc.length)+'%':'—'}</td><td>${me.role==='admin'||t.by===me.id?`<button class="btn sm" data-act="edit" data-v="${t.id}">Edit</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="6" class="mut">No assignments yet. Create the first one.</td></tr>'}</tbody></table></section></div>`};
 V.task=()=>{const t=by('tasks',S.x);if(!t)return notFound();const as=assignees(t),L=url(t.link),m=t.media?by('media',t.media):null;
  const rows=as.map(u=>{const st=status(t,u.id),det=st.a?hm((st.a.secs||0)/60):st.tot?[hm(st.tot.mins),st.tot.pages?st.tot.pages+' pages':'',st.l&&st.l.rating?'understanding '+st.l.rating+'/5':''].filter(Boolean).join(' · '):'';
  return `<tr><td><button class="lnk" data-act="student" data-v="${u.id}">${esc(u.name)}</button></td><td>${esc(clsNames(u))}</td><td><span class="pill ${PILL[st.k]}">${esc(st.txt)}</span></td><td class="nw">${st.a?ft(st.a.at):st.l?ft(st.l.at):''}</td><td>${esc(det)}</td><td>${st.a?`<button class="btn sm" data-act="result" data-v="${st.a.id}">Answers</button>`:st.l&&st.l.note?esc(st.l.note):''}</td></tr>`}).join('');
- let ia='';if(t.type==='exam'){const gs=as.map(u=>lastAtt(u.id,t.id)).filter(Boolean).map(a=>grade(t,a));
+ const tc=t.to&&t.to.length?[]:(t.all?D.classes:D.classes.filter(c=>(t.class_ids||[]).includes(c.id))).filter(c=>me.role==='admin'||c.teacher===me.id);
+ const ctl=tc.length?`<section class="card"><h2>Classes</h2><p class="mut sm">${t.all?'Sent to all classes. ':''}A class teacher can cancel this assignment for their own class.</p>${tc.map(c=>{const ex=(t.excluded||[]).includes(c.id);return `<div class="mini" style="grid-template-columns:minmax(0,1fr) auto auto"><span>${esc(c.name)}${me.role==='admin'&&c.teacher!==me.id?` <small class="mut">${esc(nm(c.teacher))}</small>`:''}</span><span class="pill ${ex?'bad':'good'}">${ex?'Cancelled':'Active'}</span><button class="btn sm" data-act="cancelcls" data-v="${t.id}|${c.id}|${ex?0:1}">${ex?'Restore':'Cancel for this class'}</button></div>`}).join('')}</section>`:'';
+ let ia='';if(t.type==='survey'){const rs=as.map(u=>lastAtt(u.id,t.id)).filter(Boolean);
+  if(rs.length)ia=`<section class="card"><h2>Results</h2><p class="mut sm">Latest answer of each student (n = ${rs.length}).</p>${svRows(t,rs,true)}</section>
+  <section class="card"><h2>Answers by student</h2><div class="scroll"><table><thead><tr><th>Student</th>${t.key.map(k=>`<th class="n">${esc(k.t||'Q')}</th>`).join('')}</tr></thead><tbody>${rs.map(a=>`<tr><td>${esc(nm(a.user))}</td>${t.key.map((k,i)=>`<td class="n">${esc((a.ans||[])[i]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`}
+ else if(t.type==='exam'){const gs=as.map(u=>lastAtt(u.id,t.id)).filter(Boolean).map(a=>grade(t,a));
  if(gs.length){const tt={};gs.forEach(g=>{for(const[n,[x,mm]]of Object.entries(g.topics)){tt[n]=tt[n]||[0,0];tt[n][0]+=x;tt[n][1]+=mm}});
   ia=`<section class="card"><h2>Topic averages for the group</h2>${Object.entries(tt).map(([n,[x,mm]])=>trow(n,Math.round(100*x/mm),`<span class="mut">${x}/${mm} marks</span>`)).join('')}</section>
   <section class="card"><h2>Question analysis</h2><p class="mut sm">Share of students who answered each question correctly, latest attempts (n = ${gs.length}).</p><table class="stack"><thead><tr><th>Q</th><th>Key</th><th>Topic</th><th>Correct</th></tr></thead><tbody>${t.key.map((k,i)=>{const c=gs.filter(g=>g.q[i]&&g.q[i].ok).length,p=Math.round(100*c/gs.length);
   return `<tr><td>${i+1}${k.q?`<small class="mut">${esc(k.q)}</small>`:''}</td><td><b>${k.a!=null?optTxt(k,k.a):''}</b></td><td>${esc(k.t)}</td><td><span class="row nw"><span class="meter w"><i style="width:${p}%;background:var(--${level(p)[1]})"></i></span><span class="sm">${p}%</span></span></td></tr>`}).join('')}</tbody></table></section>`}}
  return `<div class="wrap"><button class="btn sm" data-act="tab" data-v="assign">← Assignments</button><div class="row sp" style="margin-top:12px"><div><span class="mut sm">${TYPE[t.type]}${t.subject?' · '+esc(t.subject):''} · due ${fd(t.due)} · set by ${esc(nm(t.by))}</span><h1 style="margin-top:4px">${esc(t.title)}</h1></div><div class="row">${m?`<button class="btn sm" data-act="media" data-v="${m.id}">${esc(m.title)}</button>`:''}${L?extA(L,OPEN[t.type]):''}${me.role==='admin'||t.by===me.id?`<button class="btn sm" data-act="edit" data-v="${t.id}">Edit</button>`:''}</div></div>
- ${t.notes?`<p>${esc(t.notes)}</p>`:''}<section class="card"><h2>Students</h2><table class="stack"><thead><tr><th>Student</th><th>Class</th><th>Status</th><th>Date</th><th>Details</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="mut">No students match this assignment yet.</td></tr>'}</tbody></table></section>${ia}</div>`};
-V.edit=()=>{const t=S.x?by('tasks',S.x):null;if(S.x&&!t)return notFound();const cl=myClasses();if(!cl.length&&!t)return `<div class="wrap narrow"><h1>New assignment</h1><p class="card">First create a class under <b>Classes</b> and give its code to your students. Assignments go to a class or to chosen students.</p></div>`;
- const o=t||{type:'exam',title:'',subject:'',class_id:cl[0]?cl[0].id:'',to:[],due:plus(7),mins:40,opts:4,reveal:true,link:'',notes:'',key:[],media:null};
- const keyTxt=(o.key||[]).map(k=>[k.a,k.t,+k.m!==1?k.m:''].filter(x=>x!==''&&x!=null).join(' | ')).join('\n');
- const qTxt=(o.key||[]).some(k=>k.q||k.o)?(o.key||[]).map(k=>[k.q||'',...(k.o||[]).map((x,j)=>'ABCDE'[j]+') '+x)].join('\n')).join('\n\n'):'';
+ ${t.notes?`<p>${esc(t.notes)}</p>`:''}${ctl}<section class="card"><h2>Students</h2><table class="stack"><thead><tr><th>Student</th><th>Class</th><th>Status</th><th>Date</th><th>Details</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="mut">No students match this assignment yet.</td></tr>'}</tbody></table></section>${ia}</div>`};
+V.edit=()=>{const t=S.x?by('tasks',S.x):null;if(S.x&&!t)return notFound();const cl=myClasses(),adm=me.role==='admin';if(!cl.length&&!t&&!adm)return `<div class="wrap narrow"><h1>New assignment</h1><p class="card">First create a class under <b>Classes</b> and give its code to your students. Assignments go to a class or to chosen students.</p></div>`;
+ const o=t||{type:'exam',title:'',subject:'',class_ids:cl.map(c=>c.id),all:adm,to:[],due:plus(7),mins:40,opts:4,reveal:true,link:'',notes:'',key:[],media:null};
+ const svTxt=o.type==='survey'?(o.key||[]).map(k=>[k.q||'',k.t||'',(k.min||1)+'-'+(k.max||10)].join(' | ')).join('\n'):'';
+ const keyTxt=o.type!=='exam'?'':(o.key||[]).map(k=>[k.a,k.t,+k.m!==1?k.m:''].filter(x=>x!==''&&x!=null).join(' | ')).join('\n');
+ const qTxt=o.type==='exam'&&(o.key||[]).some(k=>k.q||k.o)?(o.key||[]).map(k=>[k.q||'',...(k.o||[]).map((x,j)=>'ABCDE'[j]+') '+x)].join('\n')).join('\n\n'):'';
  return `<div class="wrap narrow"><button class="btn sm" data-act="tab" data-v="assign">← Assignments</button><h1 style="margin-top:12px">${t?'Edit assignment':'New assignment'}</h1>
  <form data-form="task" class="card" id="tf"><fieldset class="types"><legend class="f" style="margin-top:0">Type</legend>${Object.keys(TYPE).map(k=>`<label class="tt"><input type="radio" name="type" value="${k}" ${o.type===k?'checked':''}><span>${ic('i-'+k)}${TYPE[k]}</span></label>`).join('')}</fieldset>
  <label class="f" for="e1">Title</label><input id="e1" name="title" required value="${esc(o.title)}" placeholder="e.g. Quadratics Unit Test 2">
  <div class="two"><div><label class="f" for="e2">Subject</label><input id="e2" name="subject" value="${esc(o.subject||'')}" placeholder="e.g. Maths 9709 P1"></div><div><label class="f" for="e3">Due date</label><input id="e3" name="due" type="date" value="${esc(o.due||'')}"></div></div>
- <div class="two"><div><label class="f" for="e5">Class</label><select id="e5" name="class_id">${cl.map(c=>`<option value="${c.id}" ${o.class_id===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div><div><label class="f" for="e6">Estimated minutes</label><input id="e6" name="mins" type="number" min="0" max="600" value="${esc(o.mins||'')}"></div></div>
+ <fieldset class="who"><legend class="f">Who gets it</legend>${adm?`<label class="ck"><input type="checkbox" name="all" ${o.all?'checked':''}> <b>All classes</b> (everyone, also classes added later)</label>`:''}
+ <div id="clsbox"><div class="clsl">${cl.map(c=>`<label class="ck"><input type="checkbox" name="cls" value="${c.id}" ${(o.class_ids||[]).includes(c.id)?'checked':''}> ${esc(c.name)}${adm&&c.teacher!==me.id?` <span class="mut">${esc(nm(c.teacher))}</span>`:''}</label>`).join('')||'<span class="mut">No classes yet.</span>'}</div>
+ ${cl.length>1?`<button type="button" class="btn sm" data-act="allmine">Select all ${adm?'classes':'my classes'}</button>`:''}</div>
+ <p class="mut sm" style="margin:6px 0 0">Each class teacher can cancel it for their own class.</p></fieldset>
+ <label class="f" for="e6">Estimated minutes</label><input id="e6" name="mins" type="number" min="0" max="600" value="${esc(o.mins||'')}" style="max-width:200px">
  <details ${o.to&&o.to.length?'open':''}><summary>Give it to chosen students instead of the whole class</summary><div class="picks">${students().map(u=>`<label class="ck"><input type="checkbox" name="to" value="${u.id}" ${o.to&&o.to.includes(u.id)?'checked':''}> ${esc(u.name)} <span class="mut">${esc(clsNames(u))}</span></label>`).join('')||'<span class="mut">No students yet.</span>'}</div></details>
  <label class="f" for="e10">Book or video from the Library <span class="mut" style="font-weight:400">(tracked; optional)</span></label><select id="e10" name="media"><option value="">None</option>${D.media.map(m=>`<option value="${m.id}" ${o.media===m.id?'selected':''}>${KIND[m.kind]}: ${esc(m.title)}</option>`).join('')}</select>
  <label class="f" for="e4">Other link <span class="mut" style="font-weight:400">(exam paper PDF, Google Form, website…; not tracked)</span></label><input id="e4" name="link" type="url" value="${esc(o.link||'')}" placeholder="https://">
@@ -537,6 +564,8 @@ V.edit=()=>{const t=S.x?by('tasks',S.x):null;if(S.x&&!t)return notFound();const 
  <p class="mut sm" style="margin:0 0 6px">One block per question, in the same order as the key, separated by an empty line. Write the question, then each option on its own line as <code>A) …</code>.</p>
  <textarea name="qs" rows="9" id="eq" placeholder="What is the capital city of Türkiye?&#10;A) Istanbul&#10;B) Ankara&#10;C) İzmir&#10;D) Bursa">${esc(qTxt)}</textarea>
  <div class="two"><div><label class="f" for="e9">Options per question</label><select id="e9" name="opts"><option value="4" ${+o.opts!==5?'selected':''}>A–D</option><option value="5" ${+o.opts===5?'selected':''}>A–E</option></select></div><div style="display:flex;align-items:end;padding-bottom:10px"><label class="ck"><input type="checkbox" name="reveal" ${o.reveal?'checked':''}> Show correct answers after submitting</label></div></div></div>
+ <div class="svonly"><h2>Survey questions</h2><p class="mut sm">One question per line: <code>question | short label | 1-10</code>. The label and the range are optional (1–10 when left out). There are no right or wrong answers, and nothing is marked.</p>
+ <textarea name="survey" rows="8" id="es" placeholder="How would you rate yourself in Mathematics? | Mathematics | 1-10">${esc(svTxt)}</textarea></div>
  <div class="row sp" style="margin-top:20px">${t?`<button type="button" class="btn" data-act="deltask" data-v="${t.id}">Delete</button>`:'<span></span>'}<button class="btn pri">${t?'Save changes':'Create assignment'}</button></div></form></div>`};
 V.classes=()=>{const cl=myClasses();
  return `<div class="wrap narrow"><h1>Classes</h1><p class="mut">Students join a class with its code on their Home page. You see the work of the students in your classes.</p>
@@ -594,6 +623,7 @@ function saveDraft(f){const t=by('tasks',S.x);if(!t)return;const dr={_start:shee
 function tick(){const el=$('#timer');if(!el||S.v!=='sheet')return;const t=by('tasks',S.x),e=Math.floor((Date.now()-sheetStart)/1000);let s=t&&t.mins?t.mins*60-e:e;const neg=s<0;s=Math.abs(s);
  el.textContent=(neg?'+':'')+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');el.classList.toggle('badt',neg)}
 function parseQs(txt){return String(txt||'').split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean).map(b=>{const st=[],o=[];b.split(/\r?\n/).forEach(l=>{l=l.trim();const m=l.match(/^([A-E])\s*[).:]\s*(.+)$/);if(m)o.push(m[2].trim());else if(l)st.push(st.length?l:l.replace(/^\d+\s*[.)]\s+/,''))});return{q:st.join(' '),o}})}
+function parseSurvey(txt){return String(txt||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\s*\|\s*/),r=String(p[2]||'').match(/(\d+)\s*[-–]\s*(\d+)/);let mn=r?+r[1]:1,mx=r?+r[2]:10;if(!(mx>mn)||mx-mn>20){mn=1;mx=10}return{q:p[0],t:(p[1]||'').trim()||p[0].slice(0,40),m:1,min:mn,max:mx}})}
 function parseKey(txt){const key=[];String(txt||'').split(/\r?\n/).forEach(ln=>{ln=ln.trim().replace(/^\d+\s*[.)]\s+/,'');if(!ln)return;const p=ln.split(/\s*[|\t]\s*/);let a=(p[0]||'').trim();if(!a)return;if(/^[a-e]$/i.test(a))a=a.toUpperCase();key.push({a,t:(p[1]||'').trim()||'General',m:Math.max(1,+(p[2]||1)||1)})});return key}
 function keyPreview(){const el=$('#kp'),ta=$('#e8');if(!el||!ta)return;const key=parseKey(ta.value),tp={};key.forEach(k=>tp[k.t]=(tp[k.t]||0)+1);const mc=key.filter(k=>/^[A-E]$/.test(k.a)).length,qs=parseQs(($('#eq')||{}).value);
  el.innerHTML=key.length?`<b>${key.length} questions</b>${qs.length?` · question text for ${Math.min(qs.length,key.length)} of ${key.length}`:''} · ${key.reduce((s,k)=>s+k.m,0)} marks · ${mc} bubble, ${key.length-mc} typed<br>${Object.entries(tp).map(([t,n])=>`<span class="chip">${esc(t)} × ${n}</span>`).join('')}`:'<span class="mut">No questions yet.</span>'}
@@ -609,8 +639,10 @@ const ACT={
  media:v=>{const m=by('media',v);if(m)go(m.kind==='book'?'book':'video',v)},
  pg:v=>{if(Rd.doc){flushTrack();showPage(Rd.page+(+v))}},
  log:v=>logModal(v),close:closeModal,person:v=>personModal(v),pw:()=>pwModal(),
+ allmine:()=>$$('#tf input[name=cls]').forEach(i=>i.checked=true),
+ cancelcls:async v=>{const[tid,cid,on]=v.split('|');if(await act(()=>rpc('lms_cancel_for_class',{p_task:tid,p_class:cid,p_cancel:on==='1'}),on==='1'?'Cancelled for this class':'Restored for this class'))refresh()},
  samples:()=>{const todo=SAMPLES.filter(q=>!D.tasks.some(t=>t.title===q.title||(q.aka||[]).includes(t.title)));if(!todo.length){toast('All sample quizzes are already there');return}
-  confirmBox(`Add ${todo.length} sample quiz${todo.length>1?'zes':''} (${todo.map(q=>q.title+', '+q.qs.length+' questions').join('; ')}) to ${myClasses()[0]?myClasses()[0].name:'a new class called “Sample class”'}? Students in that class will see them.`,'Add sample quizzes',addSamples)},
+  confirmBox(`Add ${todo.length} sample${todo.length>1?'s':''} (${todo.map(q=>q.title+', '+(q.key||q.qs).length+' questions').join('; ')}) to ${me.role==='admin'?'all classes':'your classes'}${myClasses().length?'':' (a class called “Sample class” is created first)'}?`,'Add samples',addSamples)},
  approve:async v=>{if(await act(()=>rpc('lms_set_role',{p_user:v,p_role:'mentor'}),'Now a mentor'))refresh()},
  decline:async v=>{if(await act(()=>rpc('lms_decline_request',{p_user:v}),'Request declined'))refresh()},
  block:async v=>{const u=by('users',v);if(!u)return;closeModal();if(await act(()=>rpc('lms_set_status',{p_user:v,p_status:u.status==='blocked'?'active':'blocked'}),u.status==='blocked'?'Unblocked':'Blocked'))refresh()},
@@ -637,17 +669,18 @@ const FORM={
  join:async f=>{const code=String(new FormData(f).get('code')).trim();const r=await act(()=>rpc('lms_join_class',{p_code:code}));if(r){toast('You joined '+(r.class||'the class'));await refresh()}},
  newclass:async f=>{const n=String(new FormData(f).get('name')).trim();const r=await act(()=>rpc('lms_create_class',{p_name:n}));if(r){toast('Class created. Code: '+r.join_code);await refresh()}},
  sheet:f=>{const t=by('tasks',S.x);if(!t)return;const ans=readAns(f,t),n=ans.filter(a=>a!=='').length;
-  confirmBox(`You answered ${n} of ${t.key.length} questions.${n<t.key.length?' Blank answers count as wrong.':''} Submit now? You cannot change answers afterwards, but you can re-attempt.`,'Submit answers',async()=>{
+  confirmBox(t.type==='survey'?`You answered ${n} of ${t.key.length} questions. Send your answers?`:`You answered ${n} of ${t.key.length} questions.${n<t.key.length?' Blank answers count as wrong.':''} Submit now? You cannot change answers afterwards, but you can re-attempt.`,t.type==='survey'?'Send answers':'Submit answers',async()=>{
    const r=await act(()=>rpc('lms_submit',{p_task:t.id,p_ans:ans,p_secs:Math.round((Date.now()-sheetStart)/1000)}),'Answers submitted');if(r&&r.id){LS.del(dk(t.id));await refresh();go('result',r.id)}})},
  log:async f=>{const tid=f.dataset.v,t=tid?by('tasks',tid):null,F=new FormData(f);
   const p={task:tid||'',type:t?t.type:String(F.get('type')),title:t?'':String(F.get('title')||'').trim(),mins:+F.get('mins')||0,pages:+F.get('pages')||0,status:t?String(F.get('status')||'done'):'done',rating:+F.get('rating')||0,note:String(F.get('note')||'').trim()};
   if(await act(()=>rpc('lms_log',{p}),'Saved to your study log')){closeModal();await refresh()}},
  note:async f=>{const text=String(new FormData(f).get('text')||'').trim();if(!text)return;if(await act(()=>rpc('lms_send_note',{p_student:S.x,p_text:text,p_task:null}),'Note sent')){const ta=$('#nt');if(ta)ta.value='';await refresh()}},
- task:async f=>{const F=new FormData(f),type=String(F.get('type')),key=type==='exam'?parseKey(F.get('key')):[];
-  if(type==='exam'&&!key.length){toast('Add the answer key: one line per question.');return}
+ task:async f=>{const F=new FormData(f),type=String(F.get('type')),key=type==='exam'?parseKey(F.get('key')):type==='survey'?parseSurvey(F.get('survey')):[];
+  if(type==='exam'&&!key.length){toast('Add the answer key: one line per question.');return}if(type==='survey'&&!key.length){toast('Add at least one survey question.');return}
+  const allc=!!F.get('all'),cids=F.getAll('cls').map(String),tos=F.getAll('to').map(String);if(!allc&&!cids.length&&!tos.length){toast('Choose at least one class or student.');return}
   const qs=type==='exam'?parseQs(F.get('qs')):[];key.forEach((k,i)=>{const x=qs[i];if(x&&x.q)k.q=x.q;if(x&&x.o.length)k.o=x.o});
   const Lk=String(F.get('link')||'').trim();if(Lk&&!url(Lk)){toast('The link must start with https://');return}let opts=+F.get('opts')===5?5:4;if(key.some(k=>k.a==='E'))opts=5;
-  const p={id:S.x||'',type,title:String(F.get('title')).trim(),subject:String(F.get('subject')||'').trim(),due:String(F.get('due')||''),link:Lk,class_id:String(F.get('class_id')||''),to:F.getAll('to').map(String),media:String(F.get('media')||''),mins:String(F.get('mins')||''),notes:String(F.get('notes')||'').trim(),key,opts:String(opts),reveal:!!F.get('reveal')};
+  const p={id:S.x||'',type,title:String(F.get('title')).trim(),subject:String(F.get('subject')||'').trim(),due:String(F.get('due')||''),link:Lk,class_ids:allc?[]:cids,all_classes:allc,to:tos,media:String(F.get('media')||''),mins:String(F.get('mins')||''),notes:String(F.get('notes')||'').trim(),key,opts:String(opts),reveal:!!F.get('reveal')};
   const id=await act(()=>rpc('lms_save_task',{p}),S.x?'Assignment updated':'Assignment created');if(id){await refresh();go('task',id)}},
  res:async f=>{const map={};let bad=0;$$('input[data-topic]',f).forEach(i=>{const v=i.value.trim();if(v&&!url(v)){bad++;return}map[i.dataset.topic]=v});
   if(await act(()=>rpc('lms_save_resources',{p:map}),bad?`Saved. ${bad} link(s) skipped: they must start with https://`:'Links saved')){await refresh();render()}},
