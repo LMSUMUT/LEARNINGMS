@@ -319,6 +319,7 @@ begin
 
   return jsonb_build_object(
     'me', jsonb_build_object('id', me.id, 'name', me.name, 'user', me.username, 'role', r, 'requested', me.requested, 'school', me.school_id),
+    'db', 5,   -- database version; the site warns the admin when schema.sql needs re-running
     'schools', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by s.name), '[]'::jsonb) from lms.schools s),
     'users', (select coalesce(jsonb_agg(jsonb_build_object(
                 'id', p.id, 'name', p.name, 'user', p.username, 'role', p.role, 'status', p.status, 'requested', p.requested, 'school', p.school_id,
