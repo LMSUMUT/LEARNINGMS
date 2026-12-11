@@ -146,6 +146,27 @@ footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:13px;color
 .scale{display:flex;flex-wrap:wrap;gap:6px}.clsl{display:flex;flex-wrap:wrap;gap:8px 20px;margin:8px 0}.scale .bub span{width:42px;height:42px}
 #tf:not(:has(input[name=type][value=survey]:checked)) .svonly{display:none}.svonly{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
 #tf:has(input[name=all]:checked) #clsbox{opacity:.4;pointer-events:none}fieldset.who{border:0;padding:0;margin:0}
+/* report card: A4 pages, or a folded A5 booklet on one A4 sheet */
+.rcbar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0 16px}.rcbar label{font-size:13px;font-weight:700;display:grid;gap:3px}.rcbar input,.rcbar select{min-height:40px;padding:6px 10px;width:auto}
+.rcpages{display:grid;gap:18px;justify-content:center}
+.pg{--panel2:#edf4e9;--line:#c8d9c2;--good:#2e7a4c;--mid:#a46a12;--bad:#b23e28;--neu:#5d6b60;--acc:#2d6a4a;--ink:#111;--mut:#4a594d;--head:#6b3b1c;color-scheme:light;
+ width:210mm;height:297mm;background:#fff;color:#111;padding:13mm 14mm 11mm;box-shadow:0 10px 32px -16px rgb(0 0 0/.45);overflow:hidden;display:flex;flex-direction:column;font-size:10.5pt;line-height:1.4}
+.pg h2{font-size:15pt;margin:0 0 3mm}.pg h3{font-size:11.5pt;color:#6b3b1c;margin:5mm 0 2mm}.pg p{margin:0 0 2mm}
+.pgh{display:flex;justify-content:space-between;align-items:center;font-size:8.5pt;color:#555;border-bottom:1px solid #c8d9c2;padding-bottom:2mm;margin-bottom:4mm}
+.pgb{display:flex;gap:5px;align-items:center;font:700 9.5pt Lexend,sans-serif;color:#6b3b1c;letter-spacing:.08em}.pgb svg{width:16px;height:16px}
+.pgf{margin-top:auto;display:flex;justify-content:space-between;font-size:8pt;color:#666;border-top:1px solid #c8d9c2;padding-top:2mm}
+.cov{background:#e2eddf;margin:-13mm -14mm 5mm;padding:12mm 14mm 8mm;display:grid;grid-template-columns:auto 1fr;gap:6mm;align-items:center}
+.cov svg{width:22mm;height:22mm}.cov b{display:block;font:700 22pt/1 Lexend,sans-serif;color:#6b3b1c;letter-spacing:.06em}.cov span{font-size:10pt;color:#4a594d}
+.who2{display:grid;grid-template-columns:1fr 1fr;gap:1mm 8mm;font-size:10pt;margin-bottom:4mm}.who2 b{font:600 17pt/1.15 Lexend,sans-serif;grid-column:1/-1;color:#111}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm;margin:2mm 0 3mm}.kp div{background:#edf4e9;border-radius:3mm;padding:3mm 4mm}.kp b{display:block;font:600 19pt/1.1 Lexend,sans-serif;color:#111}.kp span{font-size:8.5pt;color:#4a594d}
+.pg table{font-size:9pt;width:100%}.pg th,.pg td{padding:3px 5px;border-bottom:1px solid #dfe8db}.pg th{color:#4a594d;font-size:8pt}
+.pg .trow{padding:3px 0;font-size:9.5pt}.pg .pill{font-size:8pt;padding:1px 7px}.pg svg.ch{width:100%;height:auto;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:2mm}.chips span{border-radius:99px;padding:1mm 3mm;font-size:9pt;font-weight:700}
+.lines div{border-bottom:1px solid #999;height:8.5mm}.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;margin-top:10mm}.sig div{border-top:1px solid #333;padding-top:1.5mm;font-size:8.5pt;color:#555}
+.bk .sheet{width:297mm;height:210mm;display:flex;background:#fff;box-shadow:0 10px 32px -16px rgb(0 0 0/.45)}.bk .sheet .pg{zoom:.7071;box-shadow:none;border-left:1px dashed #ccc}
+@media screen and (max-width:900px){.rcpages{zoom:.43}}
+@media print{body{background:#fff!important}#top,body>footer,.noprint,#toast,#modal{display:none!important}main{padding:0!important}.rcpages{display:block}
+ .pg,.sheet{box-shadow:none!important;margin:0!important;break-after:page;page-break-after:always}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .code{font:700 18px Lexend,sans-serif;letter-spacing:.12em;background:var(--panel2);padding:2px 10px;border-radius:8px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -199,10 +220,10 @@ const KIND={book:'Book',video:'Video',playlist:'Playlist'};
 const TABS={student:[['home','Home'],['tasks','Assignments'],['library','Library'],['progress','My progress'],['notes','Mentor notes']],
  mentor:[['students','Students'],['assign','Assignments'],['library','Library'],['classes','Classes'],['topics','Topics']]};
 TABS.admin=[...TABS.mentor,['people','People']];
-const ALLOW={student:['home','tasks','library','progress','notes','sheet','result','book','video'],
- mentor:['students','student','assign','task','edit','result','library','classes','topics','book','video']};
+const ALLOW={student:['home','tasks','library','progress','notes','sheet','result','book','video','report'],
+ mentor:['students','student','assign','task','edit','result','library','classes','topics','book','video','report']};
 ALLOW.admin=[...ALLOW.mentor,'people'];
-const PARENT={sheet:'tasks',student:'students',task:'assign',edit:'assign',book:'library',video:'library'};
+const PARENT={sheet:'tasks',student:'students',task:'assign',edit:'assign',book:'library',video:'library',report:'students'};
 const EDIT=new Set(['sheet','edit','topics','book','video']);
 
 const CONFIGURED=/^https:\/\//.test(CFG.url);
@@ -345,7 +366,7 @@ function busy(btn,on,txt){if(!btn)return;if(on){btn.dataset.t=btn.textContent;bt
 /* ===== Top bar ===== */
 function topHTML(){const L=`<a class="brand" href="#" data-act="home" aria-label="${esc(BRAND.name)} home"><svg viewBox="0 0 48 48"><use href="#logo"/></svg><span><b>${esc(BRAND.name)}</b><small>${esc(BRAND.tag)}</small></span></a>`;
  if(!me)return `<div class="bar1">${L}</div>`;
- const par=S.v==='result'?(isStaff()?'students':'tasks'):PARENT[S.v]||S.v,u=unread();
+ const par=S.v==='result'?(isStaff()?'students':'tasks'):S.v==='report'&&!isStaff()?'progress':PARENT[S.v]||S.v,u=unread();
  return `<div class="bar1">${L}<span class="who"><span><b>${esc(me.name)}</b> <small class="mut">${ROLE[me.role]} · ${esc(me.user)}</small></span><button class="btn sm" data-act="pw" data-v="">Password</button><button class="btn sm" data-act="out">Sign out</button></span></div>
  <nav class="tabs" aria-label="Sections">${TABS[me.role].map(([v,l])=>`<button data-act="tab" data-v="${v}" aria-current="${par===v}">${l}${v==='notes'&&u?` <span class="dot">${u}</span>`:''}</button>`).join('')}</nav>`}
 
@@ -440,7 +461,7 @@ function progressHTML(u,staff){const ms=mastery(u.id),st=u.studied||{};
  ${svs.length?`<section class="card"><h2>Surveys</h2>${svs.map(({a,t})=>`<p style="margin:0"><button class="lnk" data-act="result" data-v="${a.id}">${esc(t.title)}</button> <span class="mut sm">${ft(a.at)}</span></p><p class="sm">${(t.key||[]).map((k,i)=>`${esc(k.t||k.q)}: <b>${esc((a.ans||[])[i]??'—')}</b>`).join(' · ')}</p>`).join('')}</section>`:''}
  <section class="card"><h2>Reading, watching and links opened</h2><div id="actbox" data-u="${u.id}"><p class="mut">Loading…</p></div></section>
  <section class="card"><div class="row sp"><h2>Study log</h2>${staff?'':'<button class="btn sm pri" data-act="log" data-v="">Log self-study</button>'}</div>${logTable(u.id)}</section>`}
-V.progress=()=>`<div class="wrap"><h1>My progress</h1>${progressHTML(me,false)}</div>`;
+V.progress=()=>`<div class="wrap"><div class="row sp"><h1>My progress</h1><button class="btn sm pri" data-act="report" data-v="${me.id}">My report card</button></div>${progressHTML(me,false)}</div>`;
 V.notes=()=>{const ns=D.notes.filter(n=>n.user===me.id).sort((a,b)=>b.at-a.at);
  return `<div class="wrap narrow"><h1>Mentor notes</h1>${ns.map(n=>{const t=n.task?by('tasks',n.task):null,nw=S.newIds.has(n.id);return `<article class="card ${nw?'newn':''}">${nw?'<span class="pill good">New</span>':''}<p style="margin-top:6px">${esc(n.text)}</p><p class="mut sm" style="margin:0">${esc(nm(n.by))} · ${ft(n.at)}${t?' · about '+esc(t.title):''}</p></article>`}).join('')||'<p class="card mut">No notes yet. Your mentor writes here after reviewing your work.</p>'}</div>`};
 
@@ -498,6 +519,69 @@ let tickN=0;setInterval(()=>{tick();const vis=document.visibilityState==='visibl
  if(++tickN%15===0){flushTrack().then(()=>{if(S.v==='video')showMyView()})}},1000);
 function leaveMedia(){flushTrack();if(Pl.p){try{Pl.p.destroy()}catch(e){}Pl.p=null}Pl.mid=null;Rd.doc=null;Rd.mid=null}
 
+/* ===== Report card: 4 pages (cover and tracking, exams, study details, suggestions) ===== */
+function rcData(u,from,to){const inP=x=>x>=from&&x<=to,T=id=>by('tasks',id);
+ const at=D.attempts.filter(a=>a.user===u.id&&inP(a.at));
+ const ex=at.filter(a=>T(a.task)&&T(a.task).type==='exam').map(a=>({a,t:T(a.task),g:grade(T(a.task),a)})).sort((x,y)=>x.a.at-y.a.at);
+ const lastBy={};ex.forEach(e=>lastBy[e.t.id]=e);const lat=Object.values(lastBy),avg=lat.length?Math.round(lat.reduce((s,e)=>s+e.g.pct,0)/lat.length):null;
+ const tp={};lat.forEach(e=>{for(const[k,[x,n]]of Object.entries(e.g.topics)){tp[k]=tp[k]||[0,0];tp[k][0]+=x;tp[k][1]+=n}});
+ const topics=Object.entries(tp).map(([name,[x,n]])=>({name,x,n,p:Math.round(100*x/n)})).sort((a,b)=>b.p-a.p||a.name.localeCompare(b.name));
+ const logs=D.logs.filter(l=>l.user===u.id&&inP(l.at)),trk=D.track.filter(r=>r.user===u.id&&inP(Date.parse(r.day+'T12:00')));
+ const kind=r=>(by('media',r.media)||{}).kind,logMin=logs.reduce((s,l)=>s+(+l.mins||0),0),exMin=at.reduce((s,a)=>s+(a.secs||0)/60,0),trMin=trk.reduce((s,r)=>s+r.secs/60,0);
+ const pages=trk.filter(r=>kind(r)==='book').reduce((s,r)=>s+r.items,0),bookMin=trk.filter(r=>kind(r)==='book').reduce((s,r)=>s+r.secs/60,0),vidMin=trk.filter(r=>kind(r)&&kind(r)!=='book').reduce((s,r)=>s+r.secs/60,0);
+ const nW=Math.max(1,Math.ceil((to-from+1)/DAY/7)),step=Math.ceil(nW/14),weeks=[];for(let i=0;i<nW;i+=step){const a0=from+i*7*DAY,a1=Math.min(to,a0+step*7*DAY-1);weeks.push({a0,a1,m:0})}
+ const addW=(ts,m)=>{const w=weeks.find(w=>ts>=w.a0&&ts<=w.a1);if(w)w.m+=m};logs.forEach(l=>addW(l.at,+l.mins||0));at.forEach(a=>addW(a.at,(a.secs||0)/60));trk.forEach(r=>addW(Date.parse(r.day+'T12:00'),r.secs/60));
+ const tk=tasksFor(u).filter(t=>{const d=t.due?Date.parse(t.due+'T12:00'):t.at;return d>=from&&d<=to+14*DAY}).map(t=>({t,s:status(t,u.id)}));
+ const notes=D.notes.filter(n=>n.user===u.id&&inP(n.at)).sort((a,b)=>b.at-a.at);
+ const svBy={};at.filter(a=>T(a.task)&&T(a.task).type==='survey').forEach(a=>svBy[a.task]=a);const svs=Object.values(svBy).map(a=>({a,t:T(a.task)}));
+ const days=new Set([...logs.map(l=>ymd(new Date(l.at))),...at.map(a=>ymd(new Date(a.at))),...trk.map(r=>r.day)]);
+ return{ex,lat,avg,topics,logs,logMin,exMin,trMin,pages,bookMin,vidMin,weeks,tk,notes,svs,days:days.size,total:logMin+exMin+trMin}}
+function rcBars(weeks){const W=600,H=170,mx=Math.max(30,...weeks.map(w=>w.m)),bw=(W-40)/weeks.length;
+ return `<svg class="ch" viewBox="0 0 ${W} ${H+28}" role="img" aria-label="Study minutes per week">${[0,.5,1].map(f=>`<line x1="34" x2="${W}" y1="${H-f*(H-16)}" y2="${H-f*(H-16)}" stroke="#dfe8db"/><text x="28" y="${H-f*(H-16)+4}" text-anchor="end" font-size="11" fill="#666">${Math.round(f*mx)}</text>`).join('')}
+ ${weeks.map((w,i)=>{const h=(H-16)*w.m/mx,x=38+i*bw;return `<rect x="${x+bw*.15}" y="${H-h}" width="${bw*.7}" height="${Math.max(h,1)}" rx="3" fill="#2d6a4a"/>${w.m?`<text x="${x+bw/2}" y="${H-h-4}" text-anchor="middle" font-size="10" font-weight="700" fill="#111">${Math.round(w.m)}</text>`:''}<text x="${x+bw/2}" y="${H+16}" text-anchor="middle" font-size="10" fill="#666">${new Date(w.a0).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</text>`}).join('')}</svg>`}
+function rcTrend(ex){if(ex.length<2)return '';const W=600,H=170,n=ex.length,x=i=>40+i*(W-60)/(n-1),y=v=>H-10-(v/100)*(H-30);
+ return `<svg class="ch" viewBox="0 0 ${W} ${H+24}" role="img" aria-label="Exam scores over time">${[0,50,80,100].map(v=>`<line x1="34" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#dfe8db" ${v===50||v===80?'stroke-dasharray="4 4"':''}/><text x="28" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#666">${v}</text>`).join('')}
+ <polyline fill="none" stroke="#2d6a4a" stroke-width="3" points="${ex.map((e,i)=>x(i)+','+y(e.g.pct)).join(' ')}"/>${ex.map((e,i)=>`<circle cx="${x(i)}" cy="${y(e.g.pct)}" r="4.5" fill="#2d6a4a"/><text x="${x(i)}" y="${y(e.g.pct)-9}" text-anchor="middle" font-size="11" font-weight="700" fill="#111">${e.g.pct}%</text><text x="${x(i)}" y="${H+18}" text-anchor="middle" font-size="10" fill="#666">${ft(e.a.at)}</text>`).join('')}</svg>`}
+V.report=()=>{const u=S.x===me.id?{...(by('users',me.id)||{}),...me}:by('users',S.x);if(!u||(!isStaff()&&u.id!==me.id))return notFound();
+ if(!S.act[u.id])loadAct(u.id).then(()=>{if(S.v==='report')render()});
+ const from=Date.parse((S.rf||plus(-90))+'T00:00'),to=Date.parse((S.rt||today())+'T23:59:59'),d=rcData(u,from,to),a=S.act[u.id]||{};
+ const per=`${new Date(from).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} – ${new Date(to).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}`;
+ const head=`<header class="pgh"><span class="pgb"><svg viewBox="0 0 48 48"><use href="#logo"/></svg>${esc(BRAND.name)}</span><span>${esc(u.name)} · Report card · ${per}</span></header>`;
+ const foot=n=>`<footer class="pgf"><span>${esc(BRAND.name)} Self-Study LMS · printed ${new Date().toLocaleDateString('en-GB')}</span><span>${n} / 4</span></footer>`;
+ const done=d.tk.filter(x=>x.s.k==='done').length,late=d.tk.filter(x=>x.s.k==='late').length,strong=d.topics.filter(t=>t.p>=80),miss=d.topics.filter(t=>t.p<50).reverse();
+ const lastAct=Math.max(0,...D.attempts.filter(x=>x.user===u.id).map(x=>x.at),...D.logs.filter(x=>x.user===u.id).map(x=>x.at),u.last_seen?Date.parse(u.last_seen):0);
+ const p1=`<section class="pg"><div class="cov"><svg viewBox="0 0 48 48"><use href="#logo"/></svg><div><b>${esc(BRAND.name)}</b><span>Student report card · ${per}</span></div></div>
+  <div class="who2"><b>${esc(u.name)}</b><span>Class: ${esc(clsNames(u)||'—')}</span><span>Mentor: ${esc(nm(mentorOf(u)))}</span><span>Username: ${esc(u.user||'')}</span><span>Last active: ${ago(lastAct)}</span></div>
+  <h3 style="margin-top:2mm">Tracking at a glance</h3>
+  <div class="kp"><div><b>${d.avg==null?'—':d.avg+'%'}</b><span>Exam average (${d.lat.length} exam${d.lat.length===1?'':'s'})</span></div><div><b>${done}/${d.tk.length}</b><span>Assignments completed${late?` · ${late} overdue`:''}</span></div><div><b>${hm(d.total)}</b><span>Total study time</span></div>
+  <div><b>${d.days}</b><span>Days with study activity</span></div><div><b>${d.pages}</b><span>Book pages opened · ${hm(d.bookMin)}</span></div><div><b>${hm(d.vidMin)}</b><span>Lesson videos watched</span></div></div>
+  <h3>Study time per week (minutes)</h3>${rcBars(d.weeks)}<p style="font-size:8.5pt;color:#666">Exams, the student’s study log, and books and videos opened in ${esc(BRAND.name)}.</p>
+  <h3>Strengths and gaps</h3><p style="font-size:9pt;margin-bottom:1.5mm">Strong (80%+)</p><div class="chips">${strong.slice(0,6).map(t=>`<span class="pill good">${esc(t.name)} ${t.p}%</span>`).join('')||'<span style="color:#666;font-weight:400">None yet</span>'}</div>
+  <p style="font-size:9pt;margin:3mm 0 1.5mm">To work on (below 50%)</p><div class="chips">${miss.slice(0,6).map(t=>`<span class="pill bad">${esc(t.name)} ${t.p}%</span>`).join('')||'<span style="color:#666;font-weight:400">No missing topics</span>'}</div>${foot(1)}</section>`;
+ const p2=`<section class="pg">${head}<h2>Exams</h2>${rcTrend(d.ex)}
+  <table><thead><tr><th>Exam</th><th>Date</th><th class="n">Marks</th><th class="n">Score</th><th>Level</th></tr></thead><tbody>${d.ex.slice(-12).reverse().map(e=>{const lv=level(e.g.pct);return `<tr><td>${esc(e.t.title)}</td><td class="nw">${ft(e.a.at)}</td><td class="n">${e.g.got}/${e.g.tot}</td><td class="n"><b>${e.g.pct}%</b></td><td><span class="pill ${lv[1]}">${lv[0]}</span></td></tr>`}).join('')||'<tr><td colspan="5" style="color:#666">No exams in this period.</td></tr>'}</tbody></table>
+  <h3>Topic mastery</h3><p style="font-size:8.5pt;color:#666">From the latest attempt of each exam in the period. Strong 80%+, Developing 50–79%, Missing below 50%.</p>${d.topics.slice(0,14).map(t=>trow(t.name,t.p,'')).join('')||'<p style="color:#666">No topic results yet.</p>'}${foot(2)}</section>`;
+ const bk={},vids=[];(a.media||[]).forEach(r=>{const m=by('media',r.media);if(!m)return;if(m.kind==='book'){bk[m.id]=bk[m.id]||{m,n:0,s:0};bk[m.id].n++;bk[m.id].s+=r.secs}else vids.push({...r,m})});
+ const byType={};d.logs.forEach(l=>{byType[l.type]=byType[l.type]||{n:0,m:0};byType[l.type].n++;byType[l.type].m+=+l.mins||0});
+ const p3=`<section class="pg">${head}<h2>Study details</h2><h3 style="margin-top:0">Assignments</h3>
+  <table><thead><tr><th>Assignment</th><th>Type</th><th>Due</th><th>Status</th></tr></thead><tbody>${d.tk.slice(0,12).map(x=>`<tr><td>${esc(x.t.title)}</td><td>${TYPE[x.t.type]}</td><td class="nw">${fd(x.t.due)}</td><td><span class="pill ${PILL[x.s.k]}">${esc(x.s.txt)}</span></td></tr>`).join('')||'<tr><td colspan="4" style="color:#666">No assignments in this period.</td></tr>'}</tbody></table>
+  <h3>Reading and watching <span style="font-weight:400;font-size:8.5pt;color:#666">(all time)</span></h3>
+  <table><tbody>${Object.values(bk).map(b=>`<tr><td>Book: ${esc(b.m.title)}</td><td class="n">${b.n} pages</td><td class="n">${hm(b.s/60)}</td></tr>`).join('')}${vids.slice(0,6).map(v=>`<tr><td>Video: ${esc(v.title||v.item)}</td><td class="n">${v.dur?Math.min(100,Math.round(100*(v.maxpos||0)/v.dur))+'% reached':''}</td><td class="n">${hm(v.secs/60)}</td></tr>`).join('')||(Object.keys(bk).length?'':'<tr><td style="color:#666">Nothing opened in the Library yet.</td></tr>')}</tbody></table>
+  <h3>Study log</h3><p>${d.logs.length} session${d.logs.length===1?'':'s'} logged, ${hm(d.logMin)} in total${Object.keys(byType).length?': '+Object.entries(byType).map(([k,v])=>`${TYPE[k]||k} ${v.n} (${hm(v.m)})`).join(', '):''}.</p>
+  ${d.svs.length?`<h3>Self-assessment</h3>${d.svs.map(({a,t})=>`<p style="font-size:9pt;margin-bottom:1mm"><b>${esc(t.title)}</b> · ${ft(a.at)}</p>${svRows(t,[a])}`).join('')}`:''}
+  ${(a.links||[]).length?`<h3>Outside links opened</h3><p style="font-size:9pt">${a.links.slice(0,6).map(l=>{try{return esc(new URL(l.url).hostname.replace(/^www\./,''))+' ×'+l.n}catch(e){return ''}}).filter(Boolean).join(' · ')}</p>`:''}${foot(3)}</section>`;
+ const p4=`<section class="pg">${head}<h2>Suggestions and next steps</h2><ol class="steps" style="font-size:10.5pt">${steps(u,1).map(x=>`<li>${esc(x.txt)}</li>`).join('')}</ol>
+  <h3>Notes from the mentor</h3>${d.notes.slice(0,4).map(n=>`<p style="font-size:9.5pt;border-left:3px solid #c8d9c2;padding-left:3mm">${esc(n.text)}<br><span style="color:#666;font-size:8.5pt">${esc(nm(n.by))} · ${ft(n.at)}</span></p>`).join('')||'<p style="color:#666">No notes in this period.</p>'}
+  <h3>Mentor’s comment</h3><div class="lines">${'<div></div>'.repeat(6)}</div>
+  <h3>Parent or guardian’s comment</h3><div class="lines">${'<div></div>'.repeat(3)}</div>
+  <div class="sig"><div>Mentor’s signature</div><div>Parent or guardian’s signature</div><div>Date</div></div>${foot(4)}</section>`;
+ const bkl=S.lay==='booklet',pages=bkl?`<div class="sheet">${p4}${p1}</div><div class="sheet">${p2}${p3}</div>`:p1+p2+p3+p4;
+ return `<div class="wrap noprint"><button class="btn sm" data-act="${isStaff()?'student':'tab'}" data-v="${isStaff()?u.id:'progress'}">← ${isStaff()?esc(u.name):'My progress'}</button>
+ <div class="rcbar"><label>From<input type="date" data-chg="rf" value="${esc(S.rf)}"></label><label>To<input type="date" data-chg="rt" value="${esc(S.rt)}"></label>
+ <label>Layout<select data-chg="lay"><option value="a4" ${bkl?'':'selected'}>4 A4 pages</option><option value="booklet" ${bkl?'selected':''}>Booklet: one A4 sheet, folded</option></select></label><button class="btn pri" data-act="rcprint">Print</button></div>
+ <p class="mut sm">${bkl?'Booklet: print in landscape, double-sided, “flip on short edge”, then fold the sheet in half.':'Print the 4 pages (choose A4, no margins). Double-sided printing on 2 sheets works well; staple at the side.'} In the print window you can also choose “Save as PDF”.</p></div>
+ <div class="rcpages ${bkl?'bk':''}">${pages}</div>`};
+
 /* ===== Mentor and admin views ===== */
 V.students=()=>{let list=students().map(u=>({u,s:summary(u)}));if(S.cls)list=list.filter(x=>x.u.classes.includes(S.cls));const need=list.filter(x=>x.s.flags.length);if(S.flt==='need')list=need;
  const av=list.map(x=>x.s.avg).filter(v=>v!=null);
@@ -509,7 +593,7 @@ V.students=()=>{let list=students().map(u=>({u,s:summary(u)}));if(S.cls)list=lis
  ${list.map(({u,s})=>`<tr><td><button class="lnk" data-act="student" data-v="${u.id}">${esc(u.name)}</button><small class="mut">${esc(u.user)}</small></td><td>${esc(clsNames(u)||'—')}</td><td class="n">${s.avg==null?'—':s.avg+'%'}</td><td class="n">${s.done}/${s.tk.length}</td><td class="n">${hm(s.wk)}</td><td class="nw">${ago(s.last)}</td><td>${s.weak?esc(s.weak.name)+' ('+s.weak.p+'%)':'—'}</td><td>${s.flags.length?s.flags.map(f=>`<span class="pill bad">${esc(f)}</span>`).join(' '):'<span class="pill good">On track</span>'}</td></tr>`).join('')||`<tr><td colspan="8" class="mut">No students yet. Open <b>Classes</b>, create a class and give its code to your students.</td></tr>`}</tbody></table></section></div>`};
 V.student=()=>{const u=by('users',S.x);if(!u||u.role!=='student')return notFound();const s=summary(u),sg=steps(u,0),ns=D.notes.filter(n=>n.user===u.id).sort((a,b)=>b.at-a.at);
  return `<div class="wrap"><button class="btn sm" data-act="tab" data-v="students">← Students</button>
- <div class="row sp" style="margin-top:12px"><div><h1>${esc(u.name)}</h1><p class="mut">${esc(clsNames(u)||'No class')} · Mentor: ${esc(nm(mentorOf(u)))} · Username: ${esc(u.user)}</p></div><div class="row">${s.flags.map(f=>`<span class="pill bad">${esc(f)}</span>`).join('')||'<span class="pill good">On track</span>'}</div></div>
+ <div class="row sp" style="margin-top:12px"><div><h1>${esc(u.name)}</h1><p class="mut">${esc(clsNames(u)||'No class')} · Mentor: ${esc(nm(mentorOf(u)))} · Username: ${esc(u.user)}</p></div><div class="row">${s.flags.map(f=>`<span class="pill bad">${esc(f)}</span>`).join('')||'<span class="pill good">On track</span>'}<button class="btn sm pri" data-act="report" data-v="${u.id}">Report card</button></div></div>
  <div class="stats">${stat(s.avg==null?'—':s.avg+'%','Exam average')}${stat(s.done+'/'+s.tk.length,'Assignments done')}${stat(hm(s.wk),'Study time, last 7 days')}${stat(ago(s.last),'Last active')}</div>
  <div class="g2"><div>${progressHTML(u,true)}</div><div>
  <section class="card"><h2>Send a suggestion</h2><p class="mut sm">Tap a suggestion built from this student's results, edit it, then send. It appears under the student's Mentor notes.</p>
@@ -609,7 +693,8 @@ function render(){const keep={};$$('[data-keep]').forEach(e=>keep[e.dataset.keep
  if(ro){ro.disconnect();ro=null}const s=$('#trend');if(s){ro=new ResizeObserver(drawTrend);ro.observe(s)}
  const ab=$('#actbox');if(ab)loadAct(ab.dataset.u,false);
  if(me&&S.v==='sheet'){const dr=LS.get(dk(S.x),{});if(!dr._start){dr._start=Date.now();LS.set(dk(S.x),dr)}sheetStart=dr._start;count();tick()}
- if(me&&S.v==='edit')keyPreview()}
+ if(me&&S.v==='edit')keyPreview();
+ let ps=$('#pgsz');if(!ps){ps=document.createElement('style');ps.id='pgsz';document.head.appendChild(ps)}ps.textContent=`@page{size:A4 ${S.v==='report'&&S.lay==='booklet'?'landscape':'portrait'};margin:0}`}
 function go(v,x=null){if(S.v==='book'||S.v==='video')leaveMedia();S.v=v;S.x=x;render();window.scrollTo(0,0);
  const m=x&&by('media',x);if(v==='book'&&m)openBook(m);if(v==='video'&&m)openVideo(m)}
 function drawTrend(){const s=$('#trend');if(!s)return;const W=s.clientWidth,H=s.clientHeight,n=TREND.length;if(!W||!H||n<2)return;const L=34,R=24,x=i=>L+i*(W-L-R)/(n-1),y=v=>H-28-(v/100)*(H-56);let h='';
@@ -639,6 +724,8 @@ const ACT={
  media:v=>{const m=by('media',v);if(m)go(m.kind==='book'?'book':'video',v)},
  pg:v=>{if(Rd.doc){flushTrack();showPage(Rd.page+(+v))}},
  log:v=>logModal(v),close:closeModal,person:v=>personModal(v),pw:()=>pwModal(),
+ report:v=>{S.rf=S.rf||plus(-90);S.rt=S.rt||today();go('report',v)},
+ rcprint:()=>{try{window.print()}catch(e){toast('Use your browser’s Print command.')}},
  allmine:()=>$$('#tf input[name=cls]').forEach(i=>i.checked=true),
  cancelcls:async v=>{const[tid,cid,on]=v.split('|');if(await act(()=>rpc('lms_cancel_for_class',{p_task:tid,p_class:cid,p_cancel:on==='1'}),on==='1'?'Cancelled for this class':'Restored for this class'))refresh()},
  samples:()=>{const todo=SAMPLES.filter(q=>!D.tasks.some(t=>t.title===q.title||(q.aka||[]).includes(t.title)));if(!todo.length){toast('All sample quizzes are already there');return}
@@ -694,7 +781,8 @@ const FORM={
 async function enter(){ready=false;render();try{await load()}catch(e){warn='Could not load your data: '+msg(e)+(/lms_bootstrap|function/i.test(msg(e))?' (Has supabase/schema.sql been run?)':'')}ready=true;go(me?(me.role==='student'?'home':'students'):'home')}
 document.addEventListener('click',e=>{const tl=e.target.closest('a[data-track]');if(tl&&me&&me.role==='student')rpc('lms_click',{p_url:tl.href,p_task:tl.dataset.track||null}).catch(()=>{});const b=e.target.closest('[data-act]');if(!b)return;if(b.tagName==='A')e.preventDefault();const fn=ACT[b.dataset.act];if(fn)fn(b.dataset.v||'',b,e)});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const fn=FORM[f.dataset.form];if(fn)fn(f)});
-document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.chg==='cls'){S.cls=el.value;render();return}if(el.form&&el.form.dataset.form==='sheet')saveDraft(el.form)});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.chg==='cls'){S.cls=el.value;render();return}
+ if(el.dataset&&['rf','rt','lay'].includes(el.dataset.chg)){S[el.dataset.chg]=el.value;render();return}if(el.form&&el.form.dataset.form==='sheet')saveDraft(el.form)});
 document.addEventListener('input',e=>{const el=e.target;if(el.id==='e8'||el.id==='eq')keyPreview();else if(el.form&&el.form.dataset.form==='sheet'&&el.classList.contains('ans'))saveDraft(el.form)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').classList.contains('on'))closeModal();if(S.v==='book'&&!/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||''))){if(e.key==='ArrowRight')ACT.pg('1');if(e.key==='ArrowLeft')ACT.pg('-1')}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});

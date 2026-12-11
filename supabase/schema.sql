@@ -344,10 +344,10 @@ begin
               from lms.notes n where n.student_id = any (ids)),
     'studied', (select coalesce(jsonb_agg(jsonb_build_object('user', s.user_id, 'topic', s.topic, 'at', s.at)), '[]'::jsonb)
                 from lms.studied s where s.user_id = any (ids)),
-    -- tracked reading and viewing time per person, book or video and day (last 30 days)
+    -- tracked reading and viewing time per person, book or video and day (last 12 months, for reports)
     'track', (select coalesce(jsonb_agg(jsonb_build_object('user', z.user_id, 'media', z.media_id, 'day', z.day, 'secs', z.s, 'items', z.n)), '[]'::jsonb)
               from (select user_id, media_id, day, sum(secs)::int s, count(*)::int n from lms.activity
-                    where user_id = any (ids) and day > current_date - 30 group by 1, 2, 3) z),
+                    where user_id = any (ids) and day > current_date - 366 group by 1, 2, 3) z),
     'res', (select coalesce(jsonb_object_agg(topic, url), '{}'::jsonb) from lms.resources),
     'media', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'kind', m.kind, 'title', m.title, 'url', m.url, 'meta', m.meta,
                 'by', m.created_by, 'at', m.created_at) order by m.created_at), '[]'::jsonb) from lms.media m)
