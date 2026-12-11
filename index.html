@@ -300,7 +300,13 @@ const SAMPLES=[
    ['A','Completing proverbs','Complete the proverb: “Actions speak louder than ___.”',['words','thoughts','dreams','promises','silence']],
    ['E','Meaning of proverbs','What does the proverb “Every cloud has a silver lining” mean?',['Bad weather never lasts long','Rich people have problems too','Clouds are beautiful when the sun shines','Silver is more valuable than gold','Something good can come out of a bad situation']],
    ['B','Proverbs in context','Tunde studied a little every day and passed his exams easily. His friend crammed the night before and failed. Which proverb fits best?',['Don’t judge a book by its cover','Slow and steady wins the race','Too many cooks spoil the broth','Birds of a feather flock together','Look before you leap']],
-   ['C','Completing proverbs','Complete the proverb: “When in Rome, ___.”',['see the sights','speak Latin','do as the Romans do','stay as long as you can','eat as the Romans eat']]]}];
+   ['C','Completing proverbs','Complete the proverb: “When in Rome, ___.”',['see the sights','speak Latin','do as the Romans do','stay as long as you can','eat as the Romans eat']]]},
+ {title:'PHE JSS1: Field Events (3rd TRT, Q26–30)',subject:'Physical and Health Education',mins:6,opts:5,notes:'Questions 26–30 of the 3rd TRT paper. Choose the best answer. 1 mark each.',
+  qs:[['A','Field and track events','_______ in athletic are sporting activities that takes place on a large field.',['Field event','Track event','Athletic event','Sports events','Games events']],
+   ['A','Jumping events','Hop, step and jump is associated with _____ field events.',['triple jump','long jump','high jump','pole vault','hammer throw']],
+   ['D','Jumping events','Which of the following is not a jumping event?',['Long jump','Triple jump','High jump','Shot put jump','Pole vault']],
+   ['D','Throwing events','Throwing events includes the following except',['Javelin','Discus','Shotput','High jump','Hammer throw']],
+   ['A','Field and track events','Field events are grouped into ____ categories.',['2','3','4','5','6']]]}];
 async function addSamples(){let cl=myClasses()[0];
  try{if(!cl){const r=await rpc('lms_create_class',{p_name:'Sample class'});await load();cl=D.classes.find(c=>c.id===r.id)||{id:r.id,name:r.name}}
   let n=0;for(const q of SAMPLES){if(D.tasks.some(t=>t.title===q.title))continue;
