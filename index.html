@@ -306,7 +306,13 @@ const SAMPLES=[
    ['A','Jumping events','Hop, step and jump is associated with _____ field events.',['triple jump','long jump','high jump','pole vault','hammer throw']],
    ['D','Jumping events','Which of the following is not a jumping event?',['Long jump','Triple jump','High jump','Shot put jump','Pole vault']],
    ['D','Throwing events','Throwing events includes the following except',['Javelin','Discus','Shotput','High jump','Hammer throw']],
-   ['A','Field and track events','Field events are grouped into ____ categories.',['2','3','4','5','6']]]}];
+   ['A','Field and track events','Field events are grouped into ____ categories.',['2','3','4','5','6']]]},
+ {title:'Probability Exam (Grade 10)',subject:'Mathematics',mins:15,opts:5,notes:'5 questions on probability. Work on paper, then choose the best answer. 1 mark each.',
+  qs:[['B','Single events','A fair six-sided die is rolled once. What is the probability of getting a number greater than 4?',['1/6','1/3','1/2','2/3','5/6']],
+   ['D','Complementary events','The probability that it rains tomorrow is 0.35. What is the probability that it does not rain tomorrow?',['0.35','0.50','0.55','0.65','1.35']],
+   ['C','Combined events','Two fair coins are tossed. What is the probability of getting exactly one head?',['1/4','1/3','1/2','3/4','1']],
+   ['A','Combined events','A bag contains 3 red balls and 5 blue balls. Two balls are taken at random without replacement. What is the probability that both balls are red?',['3/28','9/64','3/8','3/32','1/4']],
+   ['E','Expected frequency','A biased spinner lands on red with probability 0.2. It is spun 150 times. How many times would you expect it to land on red?',['15','20','25','75','30']]]}];
 async function addSamples(){let cl=myClasses()[0];
  try{if(!cl){const r=await rpc('lms_create_class',{p_name:'Sample class'});await load();cl=D.classes.find(c=>c.id===r.id)||{id:r.id,name:r.name}}
   let n=0;for(const q of SAMPLES){if(D.tasks.some(t=>t.title===q.title||(q.aka||[]).includes(t.title)))continue;
