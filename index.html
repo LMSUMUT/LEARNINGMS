@@ -276,6 +276,31 @@ function steps(u,you){const s=summary(u),out=[];
  if(!out.length)out.push({txt:you?'You are up to date. Pick a topic and log a self-study session.':'Good, steady progress. Keep up the routine.'});
  return out}
 
+/* ===== Sample quizzes the admin can add with one click ===== */
+const SAMPLES=[
+ {title:'Biology Quiz: Cells to Ecosystems',subject:'Biology',mins:15,opts:5,notes:'10 questions, one correct answer each. 1 mark per question.',
+  qs:[['C','Cells','Which organelle is the site of aerobic respiration?',['Nucleus','Ribosome','Mitochondrion','Chloroplast','Cell membrane']],
+   ['D','Cells','Which structure is found in plant cells but not in animal cells?',['Cell membrane','Cytoplasm','Nucleus','Cell wall','Ribosomes']],
+   ['B','Enzymes','What happens to a human enzyme when it is heated to 60 °C?',['It works faster and faster','Its active site changes shape and it is denatured','It turns into a carbohydrate','It divides into two enzymes','It becomes able to act on every substrate']],
+   ['B','Photosynthesis','Which word equation shows photosynthesis?',['glucose + oxygen → carbon dioxide + water','carbon dioxide + water → glucose + oxygen','glucose → lactic acid','carbon dioxide + oxygen → glucose + water','water + oxygen → glucose + carbon dioxide']],
+   ['C','Photosynthesis','Which pigment absorbs light energy for photosynthesis?',['Haemoglobin','Melanin','Chlorophyll','Keratin','Insulin']],
+   ['E','Respiration','What is produced by anaerobic respiration in human muscle cells?',['Ethanol and carbon dioxide','Oxygen and water','Glucose','Starch','Lactic acid']],
+   ['A','Transport in humans','Which blood vessels carry blood away from the heart?',['Arteries','Veins','Capillaries','Venules','Lymph vessels']],
+   ['D','Transport in humans','Which part of the blood transports oxygen?',['Plasma','Platelets','White blood cells','Red blood cells','Antibodies']],
+   ['A','Inheritance','Which pair of sex chromosomes does a typical human male have?',['XY','XX','YY','XXX','X only']],
+   ['E','Ecology','Which organisms are the producers in a food chain?',['Herbivores','Carnivores','Decomposers','Fungi','Green plants']]]},
+ {title:'Capitals Quiz: Türkiye and its neighbours',subject:'Geography',mins:10,opts:4,notes:'Read each question and choose one answer. 1 mark each.',
+  qs:[['B','Türkiye','What is the capital city of Türkiye?',['Istanbul','Ankara','İzmir','Bursa']],
+   ['A','Balkan neighbours',"Türkiye's two Balkan neighbours are Greece and Bulgaria. Which pair gives their capital cities, in that order?",['Athens and Sofia','Athens and Bucharest','Thessaloniki and Sofia','Sofia and Belgrade']],
+   ['C','Caucasus neighbours','What is the capital city of Georgia?',['Batumi','Baku','Tbilisi','Yerevan']],
+   ['B','Caucasus neighbours','Yerevan is the capital city of which neighbour of Türkiye?',['Azerbaijan','Armenia','Georgia','Iran']],
+   ['D','Middle East neighbours','Which capital city and country pair is correct?',['Baghdad, Syria','Damascus, Iran','Tehran, Iraq','Tehran, Iran']]]}];
+async function addSamples(){let cl=myClasses()[0];
+ try{if(!cl){const r=await rpc('lms_create_class',{p_name:'Sample class'});await load();cl=D.classes.find(c=>c.id===r.id)||{id:r.id,name:r.name}}
+  let n=0;for(const q of SAMPLES){if(D.tasks.some(t=>t.title===q.title))continue;
+   await rpc('lms_save_task',{p:{type:'exam',title:q.title,subject:q.subject,due:plus(7),link:'',class_id:cl.id,to:[],media:'',mins:String(q.mins),notes:q.notes,opts:String(q.opts),reveal:true,key:q.qs.map(([a,t,qq,o])=>({a,t,m:1,q:qq,o}))}});n++}
+  toast(n?`${n} sample quiz${n>1?'zes':''} added to ${cl.name}`:'The sample quizzes are already there');await refresh()}catch(e){toast(msg(e))}}
+
 /* ===== Small UI pieces ===== */
 const stat=(v,l)=>`<div class="card stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
 const trow=(n,p,extra='')=>{const lv=level(p);return `<div class="trow"><span>${esc(n)}</span><div class="meter"><i style="width:${p}%;background:var(--${lv[1]})"></i></div><b>${p}%</b><span class="pill ${lv[1]}">${lv[0]}</span><span>${extra}</span></div>`};
@@ -459,7 +484,7 @@ V.student=()=>{const u=by('users',S.x);if(!u||u.role!=='student')return notFound
  <section class="card"><h2>Account</h2><p class="sm">If ${esc(u.name.split(' ')[0])} forgets the password, set a new one and give it in person.</p><button class="btn sm" data-act="person" data-v="${u.id}">Set a new password</button></section>
  <section class="card"><h2>Notes sent</h2>${ns.map(n=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><p style="margin:0 0 4px">${esc(n.text)}</p><p class="mut sm" style="margin:0">${esc(nm(n.by))} · ${ft(n.at)} · ${n.read?'Read':'Not read yet'}</p></div>`).join('')||'<p class="mut">No notes yet.</p>'}</section></div></div></div>`};
 V.assign=()=>{let ts=[...D.tasks].sort((a,b)=>(b.due||'')>(a.due||'')?1:-1);if(S.tf!=='all')ts=ts.filter(t=>t.type===S.tf);
- return `<div class="wrap"><div class="row sp"><h1>Assignments</h1><button class="btn pri" data-act="edit" data-v="">New assignment</button></div>
+ return `<div class="wrap"><div class="row sp"><h1>Assignments</h1><span class="row">${me.role==='admin'?'<button class="btn" data-act="samples">Add sample quizzes</button>':''}<button class="btn pri" data-act="edit" data-v="">New assignment</button></span></div>
  <div class="row" style="margin-bottom:12px">${['all',...Object.keys(TYPE)].map(k=>`<button class="chip" aria-pressed="${S.tf===k}" data-act="tf" data-v="${k}">${k==='all'?'All':TYPE[k]}</button>`).join('')}</div>
  <section class="card"><table class="stack"><thead><tr><th>Assignment</th><th>Assigned to</th><th>Due</th><th>Completed</th><th class="n">Avg score</th><th></th></tr></thead><tbody>${ts.map(t=>{const as=assignees(t),dn=as.filter(u=>status(t,u.id).k==='done');
  const sc=t.type==='exam'?dn.map(u=>grade(t,lastAtt(u.id,t.id)).pct):[],p=as.length?Math.round(100*dn.length/as.length):0;
@@ -566,6 +591,7 @@ const ACT={
  media:v=>{const m=by('media',v);if(m)go(m.kind==='book'?'book':'video',v)},
  pg:v=>{if(Rd.doc){flushTrack();showPage(Rd.page+(+v))}},
  log:v=>logModal(v),close:closeModal,person:v=>personModal(v),pw:()=>pwModal(),
+ samples:()=>confirmBox(`Add two sample quizzes (Biology: 10 questions, A–E; Capitals: 5 questions) to ${myClasses()[0]?myClasses()[0].name:'a new class called “Sample class”'}? Students in that class will see them.`,'Add sample quizzes',addSamples),
  approve:async v=>{if(await act(()=>rpc('lms_set_role',{p_user:v,p_role:'mentor'}),'Now a mentor'))refresh()},
  decline:async v=>{if(await act(()=>rpc('lms_decline_request',{p_user:v}),'Request declined'))refresh()},
  block:async v=>{const u=by('users',v);if(!u)return;closeModal();if(await act(()=>rpc('lms_set_status',{p_user:v,p_status:u.status==='blocked'?'active':'blocked'}),u.status==='blocked'?'Unblocked':'Blocked'))refresh()},
