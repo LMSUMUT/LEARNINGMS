@@ -125,6 +125,9 @@ details summary{cursor:pointer;font-weight:700;margin:14px 0 6px;color:var(--acc
 #modal>.card{width:min(580px,100%);max-height:92vh;overflow:auto;margin:0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;transition:.25s;z-index:30;max-width:92vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+.bulk{position:sticky;bottom:12px;z-index:6;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:14px;margin-top:12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}.bulk .btn{min-height:38px}
+.clsgrp{display:flex;flex-wrap:wrap;gap:8px 20px;margin:6px 0 10px}.pcount{font-size:14px;color:var(--mut);margin:0 0 6px}.selc{width:36px}.selc input{width:20px;height:20px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.filters input[type=search]{flex:1 1 220px;width:auto}.filters select{width:auto}
 footer{border-top:1px solid var(--line);padding:18px 0 30px;font-size:13px;color:var(--mut)}
 
 .auth{max-width:470px}
@@ -236,7 +239,7 @@ const emailOf=u=>String(u).trim().toLowerCase()+'@'+CFG.emailDomain;
 
 const D={users:[],names:{},classes:[],tasks:[],attempts:[],logs:[],notes:[],res:{},media:[],track:[],schools:[],pool:[]};
 let me=null,ready=false,warn='',raf=0,sheetStart=Date.now(),TREND=[],ro=null,lastAct=Date.now();
-const S={v:'home',x:null,f:'todo',flt:'all',cls:'',tf:'all',auth:'in',newIds:new Set(),act:{}};
+const S={v:'home',x:null,f:'todo',flt:'all',cls:'',tf:'all',auth:'in',newIds:new Set(),act:{},sel:new Set(),q:'',pq:'',prole:'',psch:'',pcls:'',pst:''};
 
 /* ===== Data ===== */
 async function load(){const b=await rpc('lms_bootstrap');if(!b){me=null;return}
@@ -250,7 +253,7 @@ async function load(){const b=await rpc('lms_bootstrap');if(!b){me=null;return}
  D.notes=(b.notes||[]).map(n=>({...n,at:ms(n.at)}));
  const mine=D.users.find(u=>u.id===b.me.id)||{};me={...b.me,classes:mine.classes||[],studied:st[b.me.id]||{}};warn=''}
 async function refresh(){try{await load()}catch(e){toast(msg(e))}if(!EDIT.has(S.v))render()}
-const DBV=6,DBMSG='The database needs an update: open Supabase → SQL Editor, paste the file supabase/schema.sql, press Run, then reload this page.';
+const DBV=7,DBMSG='The database needs an update: open Supabase → SQL Editor, paste the file supabase/schema.sql, press Run, then reload this page.';
 const msg=e=>{const m=(e&&(e.message||e.error_description))||'';if(/schema cache|Could not find the function/i.test(m))return me&&me.role==='admin'?DBMSG:'This part of the site is being updated. Please tell your admin.';return m||'Something went wrong. Please try again.'};
 async function act(fn,ok){try{const r=await fn();if(ok)toast(ok);return r??true}catch(e){toast(msg(e));return false}}
 
@@ -689,15 +692,45 @@ V.allrc=()=>{const c=clsBy(S.x);if(!canClass(c))return notFound();rng();const us
  return rBar(`<button class="btn sm" data-act="back">← Back</button> <b style="margin-left:8px">${esc(c.name)}: ${us.length} report card${us.length===1?'':'s'}</b>${miss.length?' <span class="mut sm">Loading reading and viewing records…</span>':''}`,1)+`<div class="rcpages ${bkl?'bk':''}">${us.map(u=>rcPages(u)).join('')||'<p class="card">No students in this class.</p>'}</div>`};
 
 /* ===== Mentor and admin views ===== */
-V.students=()=>{let list=students().map(u=>({u,s:summary(u)}));if(S.cls)list=list.filter(x=>x.u.classes.includes(S.cls));if(S.sch)list=list.filter(x=>(x.u.school||'none')===S.sch);const need=list.filter(x=>x.s.flags.length);if(S.flt==='need')list=need;
- const av=list.map(x=>x.s.avg).filter(v=>v!=null);
+/* ===== Selecting many people at once (admin and school admin) ===== */
+const canBulk=()=>!!me&&(me.role==='admin'||me.role==='head');
+const canName=u=>!!me&&(me.role==='admin'||(me.role==='head'&&['student','mentor'].includes(u.role)));
+const selHead=ids=>canBulk()?`<th class="selc"><input type="checkbox" data-selall="${ids.join(',')}" aria-label="Select everyone shown" ${ids.length&&ids.every(id=>S.sel.has(id))?'checked':''}></th>`:'';
+const selCell=u=>canBulk()?`<td class="selc"><input type="checkbox" data-sel="${u.id}" aria-label="Select ${esc(u.name)}" ${S.sel.has(u.id)?'checked':''}></td>`:'';
+const selIds=()=>[...S.sel].filter(id=>by('users',id));
+function bulkBar(){const n=canBulk()?selIds().length:0;if(!n)return '';
+ return `<div class="bulk noprint" role="region" aria-label="Selected people"><b>${n} selected</b><button class="btn sm" data-act="bclsadd">Add to classes…</button><button class="btn sm" data-act="bclsrm">Remove from classes…</button>${me.role==='admin'?'<button class="btn sm" data-act="bsch">Move to school…</button>':''}<button class="btn sm" data-act="bclear">Clear selection</button></div>`}
+// class tick boxes, the classes of one school first
+function clsChecks(name,checked,sid,list=D.classes){if(!list.length)return '<p class="mut sm">No classes yet.</p>';
+ const box=c=>`<label class="ck"><input type="checkbox" name="${name}" value="${c.id}" ${checked.has(c.id)?'checked':''}> ${esc(c.name)}<span class="mut">${c.school&&c.school!==sid&&schName(c.school)?' · '+esc(schName(c.school)):''}${c.teacher?' · '+esc(nm(c.teacher)):''}</span></label>`;
+ const grp=(h,cs)=>cs.length?`${h?`<p class="mut sm" style="margin:8px 0 0">${h}</p>`:''}<div class="clsgrp">${cs.map(box).join('')}</div>`:'';
+ const same=sid?list.filter(c=>c.school===sid):[],rest=list.filter(c=>!same.includes(c)).sort((a,b)=>schName(a.school).localeCompare(schName(b.school))||a.name.localeCompare(b.name));
+ return same.length?grp('Classes of '+esc(schName(sid)),same)+grp(rest.length?'Other classes':'',rest):grp('',rest)}
+function bClsModal(add){const us=selIds().map(id=>by('users',id)),stu=us.filter(u=>u.role==='student');
+ if(!stu.length){toast('Select at least one student: classes are for students.');return}
+ const schs=[...new Set(stu.map(u=>u.school).filter(Boolean))],sid=schs.length===1?schs[0]:null;
+ const list=add?D.classes:D.classes.filter(c=>stu.some(u=>u.classes.includes(c.id)));
+ openModal(`<h2>${add?'Add':'Remove'} ${stu.length} student${stu.length===1?'':'s'} ${add?'to':'from'} classes</h2>
+ <p class="mut sm">${esc(stu.slice(0,8).map(u=>u.name).join(', '))}${stu.length>8?' and '+(stu.length-8)+' more':''}</p>
+ ${stu.length<us.length?`<p class="mut sm">${us.length-stu.length} selected teacher${us.length-stu.length===1?' is':'s are'} left out: classes are for students.</p>`:''}
+ <form data-form="${add?'bclsadd':'bclsrm'}">${list.length?`<p class="sm" style="margin:6px 0 0">Tick the classes${add?'. A student can be in several classes.':'.'}</p>`+clsChecks('c',new Set(),sid,list):'<p class="mut">None of these students is in a class yet.</p>'}
+ <div class="row sp" style="margin-top:14px"><button type="button" class="btn" data-act="close">Cancel</button>${list.length?`<button class="btn pri">${add?'Add to ticked classes':'Remove from ticked classes'}</button>`:''}</div></form>`)}
+function bSchModal(){const us=selIds().map(id=>by('users',id)).filter(u=>u.role!=='admin');if(!us.length){toast('Select students or teachers first.');return}
+ openModal(`<h2>Move ${us.length} ${us.length===1?'person':'people'} to a school</h2><p class="mut sm">${esc(us.slice(0,8).map(u=>u.name).join(', '))}${us.length>8?' and '+(us.length-8)+' more':''}. Their classes stay as they are.</p>
+ <form data-form="bsch"><label class="f" for="bs1">School</label><select id="bs1" name="s"><option value="">No school</option>${D.schools.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+ <div class="row sp" style="margin-top:14px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Move</button></div></form>`)}
+const hit=(u,q)=>!q||(u.name+' '+u.user).toLowerCase().includes(q.trim().toLowerCase());
+
+V.students=()=>{let list=students().map(u=>({u,s:summary(u)}));if(S.cls)list=list.filter(x=>x.u.classes.includes(S.cls));if(S.sch)list=list.filter(x=>(x.u.school||'none')===S.sch);if(S.q)list=list.filter(x=>hit(x.u,S.q));const need=list.filter(x=>x.s.flags.length);if(S.flt==='need')list=need;
+ const av=list.map(x=>x.s.avg).filter(v=>v!=null),cols=canBulk()?9:8;
  return `<div class="wrap"><div class="row sp"><h1>${me.role==='admin'?'All students':me.role==='head'?'Students of '+esc(schName(me.school)||'my school'):'My students'}</h1>${S.cls&&clsBy(S.cls)?`<button class="btn" data-act="creport" data-v="${S.cls}">Class report: ${esc(clsBy(S.cls).name)}</button>`:''}</div>
  <div class="stats">${stat(list.length,'Students')}${stat(need.length,'Need attention')}${stat(av.length?Math.round(av.reduce((a,b)=>a+b,0)/av.length)+'%':'—','Average exam score')}${stat(list.reduce((a,x)=>a+x.s.late,0),'Overdue assignments')}</div>
- <div class="row" style="margin-bottom:12px"><button class="chip" aria-pressed="${S.flt==='all'}" data-act="flt" data-v="all">All</button><button class="chip" aria-pressed="${S.flt==='need'}" data-act="flt" data-v="need">Needs attention</button>
- ${me.role==='admin'&&D.schools.length?`<select data-chg="sch" aria-label="Filter by school" style="width:auto"><option value="">All schools</option>${D.schools.map(x=>`<option value="${x.id}" ${S.sch===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="none" ${S.sch==='none'?'selected':''}>No school</option></select>`:''}
- <select data-chg="cls" aria-label="Filter by class" style="width:auto"><option value="">All classes</option>${myClasses().map(c=>`<option value="${c.id}" ${S.cls===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
- <section class="card"><table class="stack"><thead><tr><th>Student</th><th>Class</th><th class="n">Exam avg</th><th class="n">Assignments</th><th class="n">Last 7 days</th><th>Last active</th><th>Weakest topic</th><th>Status</th></tr></thead><tbody>
- ${list.map(({u,s})=>`<tr><td><button class="lnk" data-act="student" data-v="${u.id}">${esc(u.name)}</button><small class="mut">${esc(u.user)}</small></td><td>${esc(clsNames(u)||'—')}</td><td class="n">${s.avg==null?'—':s.avg+'%'}</td><td class="n">${s.done}/${s.tk.length}</td><td class="n">${hm(s.wk)}</td><td class="nw">${ago(s.last)}</td><td>${s.weak?esc(s.weak.name)+' ('+s.weak.p+'%)':'—'}</td><td>${s.flags.length?s.flags.map(f=>`<span class="pill bad">${esc(f)}</span>`).join(' '):'<span class="pill good">On track</span>'}</td></tr>`).join('')||`<tr><td colspan="8" class="mut">No students yet. Open <b>Classes</b>, create a class and give its code to your students.</td></tr>`}</tbody></table></section></div>`};
+ <div class="filters"><input type="search" data-q="q" data-keep="q" value="${esc(S.q)}" placeholder="Search by name or username" aria-label="Search students"><button class="chip" aria-pressed="${S.flt==='all'}" data-act="flt" data-v="all">All</button><button class="chip" aria-pressed="${S.flt==='need'}" data-act="flt" data-v="need">Needs attention</button>
+ ${me.role==='admin'&&D.schools.length?`<select data-chg="sch" aria-label="Filter by school"><option value="">All schools</option>${D.schools.map(x=>`<option value="${x.id}" ${S.sch===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="none" ${S.sch==='none'?'selected':''}>No school</option></select>`:''}
+ <select data-chg="cls" aria-label="Filter by class"><option value="">All classes</option>${myClasses().map(c=>`<option value="${c.id}" ${S.cls===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+ ${canBulk()&&list.length?'<p class="mut sm" style="margin:-4px 0 8px">Tick students to add many of them to classes at once.</p>':''}
+ <section class="card"><table class="stack"><thead><tr>${selHead(list.map(x=>x.u.id))}<th>Student</th><th>Class</th><th class="n">Exam avg</th><th class="n">Assignments</th><th class="n">Last 7 days</th><th>Last active</th><th>Weakest topic</th><th>Status</th></tr></thead><tbody>
+ ${list.map(({u,s})=>`<tr>${selCell(u)}<td><button class="lnk" data-act="student" data-v="${u.id}">${esc(u.name)}</button><small class="mut">${esc(u.user)}</small></td><td>${esc(clsNames(u)||'—')}</td><td class="n">${s.avg==null?'—':s.avg+'%'}</td><td class="n">${s.done}/${s.tk.length}</td><td class="n">${hm(s.wk)}</td><td class="nw">${ago(s.last)}</td><td>${s.weak?esc(s.weak.name)+' ('+s.weak.p+'%)':'—'}</td><td>${s.flags.length?s.flags.map(f=>`<span class="pill bad">${esc(f)}</span>`).join(' '):'<span class="pill good">On track</span>'}</td></tr>`).join('')||`<tr><td colspan="${cols}" class="mut">${S.q||S.cls||S.sch||S.flt!=='all'?'No students match these filters.':'No students yet. Open <b>Classes</b>, create a class and give its code to your students.'}</td></tr>`}</tbody></table></section>${bulkBar()}</div>`};
 V.student=()=>{const u=by('users',S.x);if(!u||u.role!=='student')return notFound();const s=summary(u),sg=steps(u,0),ns=D.notes.filter(n=>n.user===u.id).sort((a,b)=>b.at-a.at);
  return `<div class="wrap"><button class="btn sm" data-act="tab" data-v="students">← Students</button>
  <div class="row sp" style="margin-top:12px"><div><h1>${esc(u.name)}</h1><p class="mut">${esc(clsNames(u)||'No class')} · Mentor: ${esc(nm(mentorOf(u)))} · Username: ${esc(u.user)}</p></div><div class="row">${s.flags.map(f=>`<span class="pill bad">${esc(f)}</span>`).join('')||'<span class="pill good">On track</span>'}<button class="btn sm pri" data-act="report" data-v="${u.id}">Report card</button></div></div>
@@ -707,7 +740,7 @@ V.student=()=>{const u=by('users',S.x);if(!u||u.role!=='student')return notFound
  <div class="sugg">${sg.map(x=>`<button class="chip" data-act="sug" data-v="${esc(x.txt)}">${esc(x.txt)}</button>`).join('')}</div>
  <form data-form="note"><label class="f" for="nt">Message</label><textarea id="nt" name="text" rows="5" data-keep="note" required></textarea><button class="btn pri" style="margin-top:10px">Send to ${esc(u.name.split(' ')[0])}</button></form></section>
  <section class="card"><h2>Assignments</h2>${s.tk.map(t=>{const st=status(t,u.id);return `<div class="mini"><span class="tico t-${t.type}">${ic('i-'+t.type)}</span><span>${st.a?`<button class="lnk" data-act="result" data-v="${st.a.id}">${esc(t.title)}</button>`:esc(t.title)}<small class="mut" style="display:block">Due ${fd(t.due)}${st.tot?' · '+hm(st.tot.mins)+(st.tot.pages?', '+st.tot.pages+' pages':''):''}${st.l&&st.l.rating?' · understanding '+st.l.rating+'/5':''}</small></span><span class="pill ${PILL[st.k]}">${esc(st.txt)}</span></div>`}).join('')||'<p class="mut">Nothing assigned.</p>'}</section>
- <section class="card"><h2>Account</h2><p class="sm">If ${esc(u.name.split(' ')[0])} forgets the password, set a new one and give it in person.</p><button class="btn sm" data-act="person" data-v="${u.id}">Set a new password</button></section>
+ <section class="card"><h2>Account</h2><p class="sm">If ${esc(u.name.split(' ')[0])} forgets the password, set a new one and give it in person.</p><button class="btn sm" data-act="person" data-v="${u.id}">${canBulk()?'Edit details or password':'Set a new password'}</button></section>
  <section class="card"><h2>Notes sent</h2>${ns.map(n=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><p style="margin:0 0 4px">${esc(n.text)}</p><p class="mut sm" style="margin:0">${esc(nm(n.by))} · ${ft(n.at)} · ${n.read?'Read':'Not read yet'}</p></div>`).join('')||'<p class="mut">No notes yet.</p>'}</section></div></div></div>`};
 V.assign=()=>{let ts=[...D.tasks].sort((a,b)=>(b.due||'')>(a.due||'')?1:-1);if(S.tf!=='all')ts=ts.filter(t=>t.type===S.tf);
  return `<div class="wrap"><div class="row sp"><h1>Assignments</h1><span class="row">${me.role==='admin'?'<button class="btn" data-act="samples">Add sample quizzes and surveys</button>':''}<button class="btn pri" data-act="edit" data-v="">New assignment</button></span></div>
@@ -770,16 +803,29 @@ V.topics=()=>{const tp={};D.tasks.filter(t=>t.type==='exam').forEach(t=>(t.key||
  return `<tr><td>${esc(n)}</td><td class="n">${tp[n]}</td><td class="n">${p==null?'—':`<span class="pill ${level(p)[1]}">${p}%</span>`}</td><td><input type="url" data-topic="${esc(n)}" value="${esc(D.res[n]||'')}" placeholder="https://" aria-label="Study resource link for ${esc(n)}"></td></tr>`}).join('')||'<tr><td colspan="4" class="mut">No topics yet. Create an exam with an answer key first.</td></tr>'}</tbody></table>
  <div class="row sp" style="margin-top:14px"><span class="mut sm">Links must start with https://</span><button class="btn pri">Save links</button></div></form></div>`};
 
-V.people=()=>{const RO={admin:0,head:1,mentor:2,student:3},us=[...D.users].sort((a,b)=>RO[a.role]-RO[b.role]||a.name.localeCompare(b.name)),head=me.role==='head',req=head?D.pool.filter(u=>u.requested==='mentor'&&u.role==='student'):us.filter(u=>u.requested==='mentor'&&u.role==='student');
+V.people=()=>{const RO={admin:0,head:1,mentor:2,student:3},all=[...D.users].sort((a,b)=>RO[a.role]-RO[b.role]||a.name.localeCompare(b.name)),head=me.role==='head',req=head?D.pool.filter(u=>u.requested==='mentor'&&u.role==='student'):all.filter(u=>u.requested==='mentor'&&u.role==='student');
+ const us=all.filter(u=>hit(u,S.pq)&&(!S.prole||u.role===S.prole)&&(!S.psch||(u.school||'none')===S.psch)&&(!S.pst||u.status===S.pst)&&(!S.pcls||(u.role==='student'?u.classes.includes(S.pcls):(clsBy(S.pcls)||{}).teacher===u.id)));
+ const opt=(v,l,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${esc(l)}</option>`,cols=canBulk()?8:7;
  return `<div class="wrap"><h1>${head?'People in '+esc(schName(me.school)||'my school'):'People'}</h1>${req.length?`<section class="card"><h2>Mentor requests</h2>${head?'<p class="mut sm">Accepting a request makes the person a mentor in your school.</p>':''}${req.map(u=>`<div class="mini" style="grid-template-columns:minmax(0,1fr) auto"><span>${esc(u.name)} <small class="mut">${esc(u.user)} · joined ${ft(Date.parse(u.created_at))}</small></span><span class="row"><button class="btn sm pri" data-act="approve" data-v="${u.id}">Make mentor</button><button class="btn sm" data-act="decline" data-v="${u.id}">Decline</button></span></div>`).join('')}</section>`:''}
- <section class="card"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>School</th><th>Classes</th><th>Last seen</th><th>Status</th><th></th></tr></thead><tbody>${us.map(u=>`<tr><td>${esc(u.name)}<small class="mut">${esc(u.user)}</small></td><td>${ROLE[u.role]}${u.requested?' <span class="pill mid">wants mentor</span>':''}</td><td>${esc(schName(u.school)||'—')}</td><td>${esc(u.role==='student'?clsNames(u)||'—':D.classes.filter(c=>c.teacher===u.id).map(c=>c.name).join(', ')||'—')}</td><td class="nw">${ago(u.last_seen?Date.parse(u.last_seen):0)}</td><td>${u.status==='blocked'?'<span class="pill bad">Blocked</span>':'<span class="pill good">Active</span>'}</td><td><button class="btn sm" data-act="person" data-v="${u.id}">Manage</button></td></tr>`).join('')}</tbody></table></section>
- <p class="mut sm">There is no e-mail. When someone forgets their password, set a new one here (${head?'you can do it for the students and teachers of your school':'school admins can do it for their school, mentors for their own students'}) and give it to them in person.</p></div>`};
-function personModal(id){const u=by('users',id);if(!u)return;const adm=me.role==='admin',mgr=adm||(me.role==='head'&&['student','mentor'].includes(u.role));
- openModal(`<h2>${esc(u.name)}</h2><p class="mut sm">${esc(u.user)} · ${ROLE[u.role]}</p>
- ${adm?`<form data-form="role" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r1" style="margin:0;flex-basis:100%">Role</label><select id="r1" name="role" style="max-width:220px">${['student','mentor','head','admin'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${ROLE[r]}</option>`).join('')}</select><button class="btn">Save role</button><span class="mut sm" style="flex-basis:100%">A school admin runs one school: put the person in a school first.</span></form>`:''}
- ${adm?`<form data-form="setsch" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r4" style="margin:0;flex-basis:100%">School</label><select id="r4" name="s" style="max-width:220px"><option value="">No school</option>${D.schools.map(x=>`<option value="${x.id}" ${u.school===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn">Save school</button></form>`:''}
- <form data-form="setpw" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r2" style="margin:0;flex-basis:100%">New password</label><input id="r2" name="p" type="text" minlength="6" required autocomplete="off" style="max-width:220px;text-transform:none;letter-spacing:0"><button class="btn">Set password</button></form>
- ${mgr&&u.role==='student'?`<form data-form="addcls" data-v="${u.id}" class="join" style="margin-top:8px"><label class="f" for="r3" style="margin:0;flex-basis:100%">Classes: ${esc(clsNames(u)||'none')}</label><select id="r3" name="c" style="max-width:220px">${D.classes.map(c=>`<option value="${c.id}">${u.classes.includes(c.id)?'Remove from ':'Add to '}${esc(c.name)}</option>`).join('')}</select><button class="btn">Apply</button></form>`:''}
+ <div class="filters"><input type="search" data-q="pq" data-keep="pq" value="${esc(S.pq)}" placeholder="Search by name or username" aria-label="Search people">
+ <select data-chg="prole" aria-label="Filter by role">${opt('','All roles',S.prole)}${['student','mentor','head','admin'].map(r=>opt(r,ROLE[r],S.prole)).join('')}</select>
+ ${!head&&D.schools.length?`<select data-chg="psch" aria-label="Filter by school">${opt('','All schools',S.psch)}${D.schools.map(x=>opt(x.id,x.name,S.psch)).join('')}${opt('none','No school',S.psch)}</select>`:''}
+ ${D.classes.length?`<select data-chg="pcls" aria-label="Filter by class">${opt('','All classes',S.pcls)}${D.classes.map(c=>opt(c.id,c.name,S.pcls)).join('')}</select>`:''}
+ <select data-chg="pst" aria-label="Filter by status">${opt('','Active and blocked',S.pst)}${opt('active','Active',S.pst)}${opt('blocked','Blocked',S.pst)}</select></div>
+ <p class="mut sm" style="margin:-4px 0 8px">Showing ${us.length} of ${all.length}.${canBulk()?' Tick people to change many at once; press Manage to edit one person.':''}</p>
+ <section class="card"><table class="stack"><thead><tr>${selHead(us.map(u=>u.id))}<th>Name</th><th>Role</th><th>School</th><th>Classes</th><th>Last seen</th><th>Status</th><th></th></tr></thead><tbody>${us.map(u=>`<tr>${selCell(u)}<td>${esc(u.name)}<small class="mut">${esc(u.user)}</small></td><td>${ROLE[u.role]}${u.requested?' <span class="pill mid">wants mentor</span>':''}</td><td>${esc(schName(u.school)||'—')}</td><td>${esc(u.role==='student'?clsNames(u)||'—':D.classes.filter(c=>c.teacher===u.id).map(c=>c.name).join(', ')||'—')}</td><td class="nw">${ago(u.last_seen?Date.parse(u.last_seen):0)}</td><td>${u.status==='blocked'?'<span class="pill bad">Blocked</span>':'<span class="pill good">Active</span>'}</td><td><button class="btn sm" data-act="person" data-v="${u.id}">Manage</button></td></tr>`).join('')||`<tr><td colspan="${cols}" class="mut">No one matches these filters.</td></tr>`}</tbody></table></section>
+ <p class="mut sm">There is no e-mail. When someone forgets their password, set a new one here (${head?'you can do it for the students and teachers of your school':'school admins can do it for their school, mentors for their own students'}) and give it to them in person.</p>${bulkBar()}</div>`};
+function personModal(id){const u=by('users',id);if(!u)return;const adm=me.role==='admin',mgr=adm||(me.role==='head'&&['student','mentor'].includes(u.role)),nmOK=canName(u),cls=mgr&&u.role==='student';
+ const edit=nmOK||adm||cls;
+ openModal(`<h2>${esc(u.name)}</h2><p class="mut sm">${esc(u.user)} · ${ROLE[u.role]}${u.school?' · '+esc(schName(u.school)):''}</p>
+ ${edit?`<form data-form="person" data-v="${u.id}">
+ ${nmOK?`<label class="f" for="r0">Name</label><input id="r0" name="name" required maxlength="80" value="${esc(u.name)}" style="text-transform:none;letter-spacing:0">`:''}
+ ${adm?`<div class="two"><div><label class="f" for="r1">Role</label><select id="r1" name="role">${['student','mentor','head','admin'].map(r=>`<option value="${r}" ${u.role===r?'selected':''}>${ROLE[r]}</option>`).join('')}</select></div>
+ <div><label class="f" for="r4">School</label><select id="r4" name="s" data-chg="pschool"><option value="">No school</option>${D.schools.map(x=>`<option value="${x.id}" ${u.school===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>
+ <p class="mut sm" style="margin:4px 0 0">A school admin runs one school, so choose their school too.</p>`:''}
+ ${cls?`<fieldset class="who"><legend class="f">Classes</legend><div id="pcls">${clsChecks('c',new Set(u.classes||[]),u.school)}</div></fieldset>`:''}
+ <div class="row sp" style="margin-top:14px"><span class="mut sm">Change what you need, then save once.</span><button class="btn pri">Save changes</button></div></form>`:''}
+ <form data-form="setpw" data-v="${u.id}" class="join" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)"><label class="f" for="r2" style="margin:0;flex-basis:100%">New password</label><input id="r2" name="p" type="text" minlength="6" required autocomplete="off" style="max-width:220px;text-transform:none;letter-spacing:0"><button class="btn">Set password</button></form>
  <div class="row sp" style="margin-top:18px">${mgr&&u.id!==me.id?`<button class="btn" data-act="block" data-v="${u.id}">${u.status==='blocked'?'Unblock':'Block'}</button>`:'<span></span>'}<button class="btn pri" data-act="close">Done</button></div>`)}
 V.schools=()=>{const head=me.role==='head',groups=head?D.schools.filter(x=>x.id===me.school).map(x=>({id:x.id,name:x.name})):[...D.schools.map(x=>({id:x.id,name:x.name})),{id:'',name:'No school yet'}];
  if(head&&!groups.length)return `<div class="wrap narrow"><h1>My school</h1><p class="card">You are not linked to a school yet. Ask the admin to put you in your school.</p></div>`;
@@ -796,19 +842,21 @@ V.schools=()=>{const head=me.role==='head',groups=head?D.schools.filter(x=>x.id=
  <p class="mut">${head?'Your school: its teachers, students and classes. Add new students and teachers who are not in a school yet, create classes, and print the school and class reports.':'Open schools, put teachers and students in them, create classes with a class teacher, and add students to classes. Students can still join a class with its code.'}</p>
  ${head?'':`<form class="card join" data-form="newsch"><input name="name" required placeholder="New school name, e.g. NTIC Kano Boys" aria-label="New school name" style="max-width:none;flex:1;text-transform:none;letter-spacing:0"><button class="btn pri">Add school</button></form>`}
  ${groups.map(card).join('')}</div>`};
-function stuPick(list,name){return `<input type="search" data-filter placeholder="Search by name" aria-label="Search students" style="margin:8px 0">
+function stuPick(list,name){return `<div class="row" style="margin:8px 0;gap:8px"><input type="search" data-filter placeholder="Search by name" aria-label="Search students" style="flex:1 1 180px;width:auto">${list.length?'<button type="button" class="btn sm" data-act="pickall">Tick all shown</button><button type="button" class="btn sm" data-act="picknone">Clear</button>':''}</div>${list.length?'<p class="pcount" data-pcount aria-live="polite">0 ticked</p>':''}
  <div style="max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px">${list.map(u=>`<label class="ck" data-name="${esc((u.name+' '+u.user).toLowerCase())}" style="display:flex;padding:5px 0"><input type="checkbox" name="${name}" value="${u.id}"> ${esc(u.name)} <span class="mut">${esc(u.user)}${u.school?' · '+esc(schName(u.school)):(me.role==='head'?' · no school yet':'')}${clsNames(u)?' · '+esc(clsNames(u)):''}</span></label>`).join('')||'<span class="mut">No students to show.</span>'}</div>`}
 function schStuModal(sid){const list=(me.role==='head'?D.pool.filter(u=>u.role==='student'&&u.requested!=='mentor'):students().filter(u=>u.school!==sid)).sort((a,b)=>a.name.localeCompare(b.name));
  openModal(`<h2>Add students to ${esc(schName(sid))}</h2>${me.role==='head'?'<p class="mut sm">Students who signed up but are not in a school yet.</p>':''}<form data-form="schstu" data-v="${sid}">${stuPick(list,'u')}<div class="row sp" style="margin-top:14px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Add selected</button></div></form>`)}
+function tOpts(c){const o=u=>`<option value="${u.id}" ${c.teacher===u.id?'selected':''}>${esc(u.name)}${u.school&&u.school!==c.school&&schName(u.school)?' ('+esc(schName(u.school))+')':''}</option>`,all=mentorsAll().sort((a,b)=>a.name.localeCompare(b.name)),same=c.school?all.filter(u=>u.school===c.school):[],rest=all.filter(u=>!same.includes(u));
+ return same.length?`<optgroup label="Teachers of ${esc(schName(c.school))}">${same.map(o).join('')}</optgroup>${rest.length?`<optgroup label="Other teachers">${rest.map(o).join('')}</optgroup>`:''}`:all.map(o).join('')}
 function clsModal(cid){const c=clsBy(cid);if(!c)return;const adm=me.role==='admin',mgr=adm||me.role==='head';const mem=students().filter(u=>u.classes.includes(cid)).sort((a,b)=>a.name.localeCompare(b.name));
  const pool=[...students().filter(u=>!u.classes.includes(cid)),...(me.role==='head'?D.pool.filter(u=>u.role==='student'&&u.requested!=='mentor'):[])].sort((a,b)=>((b.school===c.school)-(a.school===c.school))||a.name.localeCompare(b.name));
  const code=`Join code <span class="code">${esc(c.code||'')}</span>`,del=`<button type="button" class="btn sm" data-act="delcls" data-v="${cid}">Delete class</button>`;
  openModal(`<h2>${esc(c.name)}</h2>
  ${mgr?`<form data-form="clssave" data-v="${cid}"><div class="two"><div><label class="f" for="c1">Class name</label><input id="c1" name="name" required value="${esc(c.name)}"></div>${adm?`<div><label class="f" for="c2">School</label><select id="c2" name="school"><option value="">No school</option>${D.schools.map(x=>`<option value="${x.id}" ${c.school===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>`:''}</div>
- <label class="f" for="c3">Class teacher</label><select id="c3" name="teacher">${mentorsAll().map(u=>`<option value="${u.id}" ${c.teacher===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><div class="row sp" style="margin-top:10px"><button class="btn">Save class</button><span class="mut sm">${code} ${del}</span></div></form>`
+ <label class="f" for="c3">Class teacher</label><select id="c3" name="teacher">${tOpts(c)}</select><div class="row sp" style="margin-top:10px"><button class="btn">Save class</button><span class="mut sm">${code} ${del}</span></div></form>`
  :`<div class="row sp"><span class="mut sm">${code} · give this code to students to join.</span>${del}</div>`}
  <form data-form="clsrm" data-v="${cid}"><h3 style="margin-top:18px">Students in the class (${mem.length})</h3>${mem.length?stuPick(mem,'u')+'<button class="btn" style="margin-top:8px">Remove selected</button>':'<p class="mut sm">No students yet.</p>'}</form>
- ${mgr?`<form data-form="clsadd" data-v="${cid}"><h3 style="margin-top:18px">Add students</h3><p class="mut sm" style="margin:0">Students of the same school are listed first.</p>${stuPick(pool,'u')}<div class="row sp" style="margin-top:12px"><button type="button" class="btn" data-act="close">Done</button><button class="btn pri">Add selected</button></div></form>`
+ ${mgr?`<form data-form="clsadd" data-v="${cid}"><h3 style="margin-top:18px">Add students</h3><p class="mut sm" style="margin:0">Students of the same school are listed first.</p>${pool.length&&D.classes.length>1?`<select data-chg="pickfrom" aria-label="Tick every student of another class" style="width:auto;max-width:100%;margin-top:8px"><option value="">Tick every student of another class…</option>${D.classes.filter(x=>x.id!==cid).map(x=>`<option value="${x.id}">${esc(x.name)}${x.school&&x.school!==c.school&&schName(x.school)?' · '+esc(schName(x.school)):''}</option>`).join('')}</select>`:''}${stuPick(pool,'u')}<div class="row sp" style="margin-top:12px"><button type="button" class="btn" data-act="close">Done</button><button class="btn pri">Add selected</button></div></form>`
  :'<div class="row sp" style="margin-top:14px"><span></span><button type="button" class="btn" data-act="close">Done</button></div>'}`)}
 function pwModal(){openModal(`<h2>Change your password</h2><form data-form="mypw"><label class="f" for="w1">New password</label><input id="w1" name="p" type="password" minlength="6" required autocomplete="new-password"><label class="f" for="w2">New password again</label><input id="w2" name="p2" type="password" minlength="6" required autocomplete="new-password"><div class="row sp" style="margin-top:16px"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Save</button></div></form>`)}
 function logModal(tid){const t=tid?by('tasks',tid):null,prev=t?logsOf(me.id,t.id)[0]:null;
@@ -826,7 +874,7 @@ function render(){const keep={};$$('[data-keep]').forEach(e=>keep[e.dataset.keep
  if(me&&!ALLOW[me.role].includes(S.v)){S.v=me.role==='student'?'home':'students';S.x=null}
  $('#top').innerHTML=topHTML();
  $('#app').innerHTML=(warn?`<div class="wrap"><p class="card sm" role="status">${esc(warn)}</p></div>`:'')+(ready&&me&&me.role==='admin'&&D.db<DBV?`<div class="wrap noprint"><p class="card sm" role="alert" style="border-color:#c0392b;background:#fdecea"><b>Action needed.</b> ${esc(DBMSG)}</p></div>`:'')+(!ready?'<div class="wrap"><p class="mut">Loading…</p></div>':!me?authHTML():V[S.v]());
- for(const k in keep){const e=$(`[data-keep="${k}"]`);if(e)e.value=keep[k]}if(fk){const e=$(`[data-keep="${fk}"]`);e&&e.focus()}
+ for(const k in keep){const e=$(`[data-keep="${k}"]`);if(e)e.value=keep[k]}if(fk){const e=$(`[data-keep="${fk}"]`);if(e){e.focus();if(e.type==='search'){const n=e.value.length;try{e.setSelectionRange(n,n)}catch(x){}}}}
  if(ro){ro.disconnect();ro=null}const s=$('#trend');if(s){ro=new ResizeObserver(drawTrend);ro.observe(s)}
  const ab=$('#actbox');if(ab)loadAct(ab.dataset.u,false);
  if(me&&S.v==='sheet'){const dr=LS.get(dk(S.x),{});if(!dr._start){dr._start=Date.now();LS.set(dk(S.x),dr)}sheetStart=dr._start;count();tick()}
@@ -859,7 +907,7 @@ function keyPreview(){const el=$('#kp'),ta=$('#e8');if(!el||!ta)return;const key
 const ACT={
  home:()=>{if(me)go(me.role==='student'?'home':'students');else render()},
  auth:v=>{S.auth=v;render()},
- tab:v=>{if(v==='notes'&&me){const ns=D.notes.filter(n=>n.user===me.id&&!n.read);S.newIds=new Set(ns.map(n=>n.id));if(ns.length)rpc('lms_notes_read').then(refresh).catch(()=>{})}go(v)},
+ tab:v=>{S.sel=new Set();if(v==='notes'&&me){const ns=D.notes.filter(n=>n.user===me.id&&!n.read);S.newIds=new Set(ns.map(n=>n.id));if(ns.length)rpc('lms_notes_read').then(refresh).catch(()=>{})}go(v)},
  out:async()=>{leaveMedia();await sb.auth.signOut();me=null;S.act={};S.auth='in';go('home')},
  f:v=>{S.f=v;render()},flt:v=>{S.flt=v;render()},tf:v=>{S.tf=v;render()},
  sheet:v=>go('sheet',v),result:v=>go('result',v),student:v=>go('student',v),task:v=>go('task',v),edit:v=>go('edit',v||null),
@@ -874,6 +922,9 @@ const ACT={
  delsch:v=>confirmBox(`Delete the school “${schName(v)}”? Its teachers, students and classes stay, without a school.`,'Delete school',async()=>{if(await act(()=>rpc('lms_delete_school',{p_id:v}),'School deleted'))refresh()}),
  rmteach:async v=>{if(await act(()=>rpc('lms_set_school',{p_users:[v],p_school:null}),'Taken out of the school'))refresh()},
  schstu:v=>schStuModal(v),clsm:v=>clsModal(v),
+ bclsadd:()=>bClsModal(true),bclsrm:()=>bClsModal(false),bsch:()=>bSchModal(),bclear:()=>{S.sel=new Set();render()},
+ pickall:(v,b)=>{const f=b.closest('form');if(!f)return;$$('label[data-name]',f).forEach(l=>{if(l.style.display!=='none'){const i=l.querySelector('input');if(i)i.checked=true}});pcount(f)},
+ picknone:(v,b)=>{const f=b.closest('form');if(!f)return;$$('label[data-name] input',f).forEach(i=>i.checked=false);pcount(f)},
  delcls:v=>confirmBox(`Delete the class “${(clsBy(v)||{}).name}”? Its students stay in the system; work sent to this class is no longer shown to them.`,'Delete class',async()=>{if(await act(()=>rpc('lms_delete_class',{p_id:v}),'Class deleted'))refresh()}),
  allmine:()=>$$('#tf input[name=cls]').forEach(i=>i.checked=true),
  cancelcls:async v=>{const[tid,cid,on]=v.split('|');if(await act(()=>rpc('lms_cancel_for_class',{p_task:tid,p_class:cid,p_cancel:on==='1'}),on==='1'?'Cancelled for this class':'Restored for this class'))refresh()},
@@ -896,6 +947,19 @@ const FORM={
  clssave:async f=>{const F=new FormData(f);if(await act(()=>rpc('lms_save_class',{p:{id:f.dataset.v,name:String(F.get('name')).trim(),teacher:String(F.get('teacher')),school:String(F.get('school')||'')}}),'Class saved')){await refresh();clsModal(f.dataset.v)}},
  clsadd:async f=>{const ids=new FormData(f).getAll('u').map(String);if(!ids.length){toast('Tick at least one student.');return}if(await act(()=>rpc('lms_class_members',{p_class:f.dataset.v,p_users:ids,p_in:true}),ids.length+' added to the class')){await refresh();clsModal(f.dataset.v)}},
  clsrm:async f=>{const ids=new FormData(f).getAll('u').map(String);if(!ids.length){toast('Tick at least one student.');return}if(await act(()=>rpc('lms_class_members',{p_class:f.dataset.v,p_users:ids,p_in:false}),ids.length+' removed from the class')){await refresh();clsModal(f.dataset.v)}},
+ person:async f=>{const u=by('users',f.dataset.v);if(!u)return;const F=new FormData(f),b=f.querySelector('button.pri'),steps=[];
+  if(F.has('name')){const n=String(F.get('name')).trim();if(!n){toast('The name cannot be empty.');return}if(n!==u.name)steps.push(()=>rpc('lms_set_name',{p_user:u.id,p_name:n}))}
+  if(F.has('s')){const v=String(F.get('s'))||null;if(v!==(u.school||null))steps.push(()=>rpc('lms_set_school',{p_users:[u.id],p_school:v}))}
+  if(F.has('role')){const r=String(F.get('role'));if(r!==u.role)steps.push(()=>rpc('lms_set_role',{p_user:u.id,p_role:r}))}
+  if(f.querySelector('#pcls')){const want=new Set(F.getAll('c').map(String)),had=new Set(u.classes||[]);
+   [...want].filter(c=>!had.has(c)).forEach(c=>steps.push(()=>rpc('lms_class_members',{p_class:c,p_users:[u.id],p_in:true})));
+   [...had].filter(c=>!want.has(c)&&clsBy(c)).forEach(c=>steps.push(()=>rpc('lms_class_members',{p_class:c,p_users:[u.id],p_in:false})))}
+  if(!steps.length){toast('No changes to save.');return}
+  busy(b,true,'Saving…');let ok=0,err='';for(const st of steps){try{await st();ok++}catch(e){err=msg(e);break}}busy(b,false);
+  await refresh();toast(err?(ok?'Some changes were saved. ':'')+err:'Saved');if(by('users',u.id))personModal(u.id);else closeModal()},
+ bclsadd:async f=>bulkCls(f,true),bclsrm:async f=>bulkCls(f,false),
+ bsch:async f=>{const ids=selIds().filter(id=>by('users',id).role!=='admin'),v=String(new FormData(f).get('s'))||null;if(!ids.length)return;
+  if(await act(()=>rpc('lms_set_school',{p_users:ids,p_school:v}),v?ids.length+' moved to '+schName(v):ids.length+' taken out of their school')){closeModal();refresh()}},
  role:async f=>{if(await act(()=>rpc('lms_set_role',{p_user:f.dataset.v,p_role:new FormData(f).get('role')}),'Role saved')){closeModal();refresh()}},
  setpw:async f=>{const p=String(new FormData(f).get('p'));if(await act(()=>rpc('lms_set_password',{p_user:f.dataset.v,p_password:p}),'Password set. Give it to the person in person.'))closeModal()},
  addcls:async f=>{const c=String(new FormData(f).get('c')),u=by('users',f.dataset.v);if(!u||!c)return;if(await act(()=>rpc('lms_class_member',{p_class:c,p_user:u.id,p_in:!u.classes.includes(c)}),'Saved')){closeModal();refresh()}},
@@ -935,15 +999,27 @@ const FORM={
  video:async f=>{const F=new FormData(f),u=String(F.get('url')).trim(),title=String(F.get('title')).trim();if(!ytId(u)&&!ytList(u)){toast('That is not a YouTube video or playlist link.');return}
   if(await act(()=>rpc('lms_save_media',{p:{kind:ytList(u)&&!ytId(u)?'playlist':'video',title,url:u}}),'Added')){f.reset();await refresh()}}
 };
+async function bulkCls(f,add){const ids=selIds().filter(id=>by('users',id).role==='student'),cs=new FormData(f).getAll('c').map(String),b=f.querySelector('button.pri');
+ if(!cs.length){toast('Tick at least one class.');return}if(!ids.length)return;
+ busy(b,true,'Saving…');let n=0,err='';for(const c of cs){try{n+=(await rpc('lms_class_members',{p_class:c,p_users:ids,p_in:add}))||0}catch(e){err=msg(e);break}}busy(b,false);
+ toast(err||(add?`Done: ${n} new class place${n===1?'':'s'} in ${cs.length} class${cs.length===1?'':'es'}.`:`Done: ${n} class place${n===1?'':'s'} removed.`));closeModal();await refresh()}
+function pcount(f){const c=f&&f.querySelector('[data-pcount]');if(c)c.textContent=$$('label[data-name] input:checked',f).length+' ticked'}
 async function enter(){ready=false;render();try{await load()}catch(e){warn='Could not load your data: '+msg(e)+(/lms_bootstrap|function/i.test(msg(e))?' (Has supabase/schema.sql been run?)':'')}ready=true;const st=history.state;if(me&&st&&st.v&&okView(st.v,st.x))go(st.v,st.x,'replace');else go(me?(me.role==='student'?'home':'students'):'home',null,'replace')}
 window.addEventListener('popstate',e=>{if(!me)return;if($('#modal.on'))closeModal();const st=e.state;if(st&&st.v&&okView(st.v,st.x))go(st.v,st.x,'none');else go(me.role==='student'?'home':'students',null,'none')});
 document.addEventListener('click',e=>{const tl=e.target.closest('a[data-track]');if(tl&&me&&me.role==='student')rpc('lms_click',{p_url:tl.href,p_task:tl.dataset.track||null}).catch(()=>{});const b=e.target.closest('[data-act]');if(!b)return;if(b.tagName==='A')e.preventDefault();const fn=ACT[b.dataset.act];if(fn)fn(b.dataset.v||'',b,e)});
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const fn=FORM[f.dataset.form];if(fn)fn(f)});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.chg==='cls'){S.cls=el.value;render();return}
+ if(el.dataset&&el.dataset.sel){el.checked?S.sel.add(el.dataset.sel):S.sel.delete(el.dataset.sel);render();return}
+ if(el.dataset&&el.dataset.selall!==undefined){const ids=el.dataset.selall?el.dataset.selall.split(','):[];ids.forEach(id=>el.checked?S.sel.add(id):S.sel.delete(id));render();return}
+ if(el.dataset&&['prole','psch','pcls','pst'].includes(el.dataset.chg)){S[el.dataset.chg]=el.value;render();return}
+ if(el.dataset&&el.dataset.chg==='pschool'){const f=el.form,box=f&&f.querySelector('#pcls');if(box)box.innerHTML=clsChecks('c',new Set(new FormData(f).getAll('c').map(String)),el.value||null);return}
+ if(el.dataset&&el.dataset.chg==='pickfrom'){const f=el.form,cid=el.value;el.value='';if(!f||!cid)return;const ids=new Set(students().filter(u=>u.classes.includes(cid)).map(u=>u.id));let n=0;
+  $$('label[data-name] input',f).forEach(i=>{if(ids.has(i.value)&&!i.checked){i.checked=true;n++}});pcount(f);toast(n?`${n} student${n===1?'':'s'} of ${(clsBy(cid)||{}).name} ticked. Press Add selected.`:'No other students to tick from that class.');return}
+ if(el.matches&&el.matches('label[data-name] input')){pcount(el.closest('form'));return}
  if(el.dataset&&el.dataset.chg==='sch'){S.sch=el.value;render();return}
  if(el.dataset&&el.dataset.chg==='addteach'&&el.value){const sid=el.dataset.v||null;act(()=>rpc('lms_set_school',{p_users:[el.value],p_school:sid}),'Teacher added to the school').then(r=>{if(r)refresh()});return}
  if(el.dataset&&['rf','rt','lay'].includes(el.dataset.chg)){S[el.dataset.chg]=el.value;render();return}if(el.form&&el.form.dataset.form==='sheet')saveDraft(el.form)});
-document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.filter!==undefined){const q=el.value.trim().toLowerCase();$$('label[data-name]',el.closest('form')).forEach(l=>{l.style.display=l.dataset.name.includes(q)?'':'none'});return}if(el.id==='e8'||el.id==='eq')keyPreview();else if(el.form&&el.form.dataset.form==='sheet'&&el.classList.contains('ans'))saveDraft(el.form)});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.q!==undefined){S[el.dataset.q]=el.value;render();return}if(el.dataset&&el.dataset.filter!==undefined){const q=el.value.trim().toLowerCase();$$('label[data-name]',el.closest('form')).forEach(l=>{l.style.display=l.dataset.name.includes(q)?'':'none'});return}if(el.id==='e8'||el.id==='eq')keyPreview();else if(el.form&&el.form.dataset.form==='sheet'&&el.classList.contains('ans'))saveDraft(el.form)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').classList.contains('on'))closeModal();if(S.v==='book'&&!/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||''))){if(e.key==='ArrowRight')ACT.pg('1');if(e.key==='ArrowLeft')ACT.pg('-1')}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 addEventListener('pagehide',()=>flushTrack());

@@ -338,7 +338,7 @@ begin
 
   return jsonb_build_object(
     'me', jsonb_build_object('id', me.id, 'name', me.name, 'user', me.username, 'role', r, 'requested', me.requested, 'school', me.school_id),
-    'db', 6,   -- database version; the site warns the admin when schema.sql needs re-running
+    'db', 7,   -- database version; the site warns the admin when schema.sql needs re-running
     'schools', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by s.name), '[]'::jsonb) from lms.schools s),
     -- for a school admin: active students and teachers not yet in any school (name only), and mentor requests, so they can be added
     'pool', case when r = 'head' then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'user', p.username, 'role', p.role,
@@ -540,6 +540,16 @@ begin
     raise exception 'There must be at least one admin.';
   end if;
   update lms.profiles set role = p_role, requested = null where id = p_user;
+end $$;
+
+-- change a person's display name (admin, or the school admin for their school's students and teachers)
+create or replace function public.lms_set_name(p_user uuid, p_name text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not (public.lms_is_admin() or public.lms_heads_user(p_user)) then raise exception 'Only the admin or the school admin can change names.'; end if;
+  if trim(coalesce(p_name, '')) = '' then raise exception 'The name cannot be empty.'; end if;
+  if length(trim(p_name)) > 80 then raise exception 'The name is too long: 80 characters at most.'; end if;
+  update lms.profiles set name = trim(p_name) where id = p_user;
 end $$;
 
 create or replace function public.lms_set_status(p_user uuid, p_status text) returns void
